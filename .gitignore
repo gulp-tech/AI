@@ -1,0 +1,9 @@
+*.apk
+*.idsig
+*.jks
+*.gguf
+/classes/
+/dex/
+/lib/
+/llama/
+/native/

@@ -1,5 +1,7 @@
 name: Android
-on: [push, workflow_dispatch]
+on: [workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -22,3 +24,7 @@ jobs:
         with:
           name: APK
           path: Code.apk
+      - name: Publish preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "preview-$GITHUB_RUN_ID" Code.apk --target "$GITHUB_SHA" --prerelease --title 'Gulp Code · Android ARM64' --notes 'Experimental build. Import Qwen2.5-Coder-Instruct GGUF separately. Each preview uses a fresh test signing key.'
