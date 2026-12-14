@@ -31,3 +31,12 @@ jobs:
         with:
           path: assets
           key: model-${{ hashFiles('weights.py') }}
+      - run: bash build.sh
+      - name: Verify packaged model
+        run: |
+          unzip -p NovaAI.apk assets/model.gguf | sha256sum | grep "$(sed -n 2p assets/source.txt)"
+          unzip -t NovaAI.apk
+      - name: Publish preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "nova-$GITHUB_RUN_ID" NovaAI.apk --target "$GITHUB_SHA" --prerelease --title 'NovaAI 0.2 · Android ARM64' --notes-file assets/source.txt
