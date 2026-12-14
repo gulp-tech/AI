@@ -19,12 +19,15 @@ jobs:
         with:
           path: lib
           key: engine-${{ hashFiles('native.sh') }}
-      - run: bash build.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/cache/restore@v4
+        id: weights
         with:
-          name: APK
-          path: Code.apk
-      - name: Publish preview
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "preview-$GITHUB_RUN_ID" Code.apk --target "$GITHUB_SHA" --prerelease --title 'Gulp Code · Android ARM64' --notes 'Experimental build. Import Qwen2.5-Coder-Instruct GGUF separately. Each preview uses a fresh test signing key.'
+          path: assets
+          key: model-${{ hashFiles('weights.py') }}
+      - if: steps.weights.outputs.cache-hit != 'true'
+        run: python3 weights.py
+      - if: steps.weights.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: assets
+          key: model-${{ hashFiles('weights.py') }}
