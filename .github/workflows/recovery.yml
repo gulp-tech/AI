@@ -1,5 +1,8 @@
 name: Recovery
-on: [workflow_dispatch]
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/recovery.yml"]
 permissions:
   contents: write
 jobs:
@@ -20,7 +23,10 @@ jobs:
           path: lib
           key: engine-${{ hashFiles('native.sh') }}
       - name: Build small APK
-        run: LITE=1 bash build.sh && mv NovaAI.apk NovaAI-Fix.apk
+        run: |
+          sed -i s@tech.gulp.nova.full@tech.gulp.nova.recovery@ AndroidManifest.xml
+          LITE=1 bash build.sh
+          mv NovaAI.apk NovaAI-Fix.apk
       - name: Verify extraction from published 0.3
         env:
           GH_TOKEN: ${{ github.token }}
