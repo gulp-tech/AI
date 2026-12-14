@@ -20,9 +20,10 @@ def wait_for(label,tap=False):
         for node in root.iter('node'):
             text=node.get('text') or node.get('content-desc') or ''
             if text:labels.append(text)
-            if label in text:
+            if label in text and node.get('package')=='tech.gulp.nova.flowcompact':
                 if tap:
                     x,y,r,b=map(int,re.findall(r'\d+',node.get('bounds')))
+                    if x>=r or y>=b:continue
                     adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
                 print('::notice::Verified '+label,flush=True)
                 return
@@ -39,7 +40,7 @@ wait_for('Заново')
 wait_for('На весь экран',True)
 wait_for('Выйти из полного экрана',True)
 wait_for('Закрыть',True)
-wait_for('Копировать весь код',True)
+wait_for('Копировать весь код')
 wait_for('Напишите NovaAI',True)
 adb('shell','input','text','open%sgame')
 wait_for('Отправить',True)
