@@ -4,13 +4,13 @@ export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
 mkdir classes dex
 javac --release 8 -d tests Rules.java RulesTest.java
 java -ea -cp tests tech.gulp.coder.RulesTest
-javac --release 8 -encoding UTF-8 -cp "$sdk" -d classes Main.java Rules.java
+javac --release 8 -encoding UTF-8 -cp "$sdk" -d classes Main.java Rules.java ModelImport.java
 d8 --lib "$sdk" --min-api 28 --output dex classes/tech/gulp/coder/*.class
 aapt2 compile --dir res -o resources.zip
 aapt2 link resources.zip -I "$sdk" --manifest AndroidManifest.xml -o base.apk
 zip -j base.apk dex/classes.dex LLAMA-LICENSE
 zip base.apk lib/arm64-v8a/libcoder.so
-zip -0 base.apk assets/*
+if [[ ${LITE:-0} != 1 ]]; then zip -0 base.apk assets/*; fi
 zipalign -f 4 base.apk aligned.apk
 keytool -genkeypair -alias preview -keyalg RSA -keystore preview.jks -storepass android -keypass android -validity 3650 -dname CN=NovaPreview
 apksigner sign --ks preview.jks --ks-pass pass:android --out NovaAI.apk aligned.apk

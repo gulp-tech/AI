@@ -106,6 +106,37 @@ public class Main extends Activity {
         send.setContentDescription("Отправить или остановить");line.addView(send,dp(46),dp(46));
         openChat(store.getString("current","chat:"+UUID.randomUUID()));
         input.setText(store.getString("draft",""));store.edit().remove("draft").apply();
+        if(needsImport())chooseModel();
+    }
+    File modelFile(){return new File(getFilesDir(),"qwen15-v1.gguf");}
+    boolean needsImport(){
+        if(modelFile().exists())return false;
+        try(android.content.res.AssetFileDescriptor fd=getAssets().openFd("model.gguf")){return false;}
+        catch(IOException e){return true;}
+    }
+    void chooseModel(){
+        new AlertDialog.Builder(this).setTitle("Модель из загрузок")
+            .setMessage("Выберите в Загрузках большой файл NovaAI (1).apk или NovaAI.apk (1,12 ГБ). Устанавливать его не нужно. Приложение скопирует и проверит только модель. Дождитесь сообщения о готовности.")
+            .setPositiveButton("Выбрать APK",(d,w)->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),3))
+            .setNegativeButton("Позже",null).show();
+    }
+    void importModel(Uri uri){
+        lock(true);stopped=false;status.setText("Проверка файла…");
+        worker.execute(()->{
+            String result;
+            try(InputStream in=getContentResolver().openInputStream(uri)){
+                if(in==null)throw new IOException("Нет доступа к файлу");
+                ModelImport.extract(in,modelFile(),pct->{
+                    if(stopped)throw new CancellationException();
+                    runOnUiThread(()->status.setText("Импорт модели · "+pct+"%"));
+                });
+                result="Модель проверена · можно писать";
+            }catch(CancellationException e){result="Импорт остановлен";}
+            catch(Exception e){result="Ошибка импорта: "+e.getMessage();}
+            String message=result;
+            runOnUiThread(()->{lock(false);status.setText(message);if(!isDestroyed()&&needsImport())chooseModel();});
+        });
     }
     ImageButton icon(String name,String desc,Runnable task){
         ImageButton b=new ImageButton(this);
@@ -270,6 +301,7 @@ public class Main extends Activity {
     void lock(boolean value){busy=value;attach.setEnabled(!value);send.setText(value?"■":"↑");}
     protected void onActivityResult(int id,int result,Intent data){
         super.onActivityResult(id,result,data);if(result!=RESULT_OK||data==null)return;
+        if(id==3){if(data.getData()!=null)importModel(data.getData());return;}
         if(id==2){
             String src=export;if(src==null)return;
             worker.execute(()->{
@@ -312,6 +344,7 @@ public class Main extends Activity {
     }
     String turn(String role,String s){return "<|im_start|>"+role+"\n"+s.replace("<|","< |").replace('\0',' ')+"<|im_end|>\n";}
     void ask(){
+        if(needsImport()){chooseModel();return;}
         String q=input.getText().toString().trim();if(q.isEmpty()){input.setError("Введите запрос");return;}
         if(q.length()>4000){notice("Запрос до 4000 символов");return;}
         String display=q,context="";
@@ -360,7 +393,7 @@ public class Main extends Activity {
         });
     }
     void infer(String prompt,StringBuilder answer,TextView live,boolean app)throws Exception{
-        File model=new File(getFilesDir(),"qwen15-v1.gguf");
+        File model=modelFile();
         if(!model.exists()){
             runOnUiThread(()->status.setText("Подготовка встроенной модели…"));
             File temp=new File(getFilesDir(),"weights.tmp");
