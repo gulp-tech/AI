@@ -1,0 +1,19 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<style>body{background:#16181b;color:#f0f4ff;font:15px system-ui;margin:18px}pre{white-space:pre-wrap;overflow-wrap:anywhere}textarea{box-sizing:border-box;width:100%;height:32vh;padding:12px;background:#252830;color:white;border:0;border-radius:12px;font-size:15px}button{background:#b9f5d6;padding:12px;border:none;border-radius:20px;margin:12px 0}#state{color:#b9f5d6}</style>
+<textarea id="editor" spellcheck="false"></textarea><button id="go">▶ Запустить</button><div id="state">Python · локально</div><pre id="output"></pre>
+<script src="pyodide.js"></script><script>
+const edit=document.querySelector('#editor'),log=document.querySelector('#output'),statusLine=document.querySelector('#state');
+edit.value=new TextDecoder().decode(Uint8Array.from(atob('SOURCE_BASE64'),c=>c.charCodeAt(0)));
+let py;
+function write(s){if(log.textContent.length<64000)log.append(document.createTextNode(s.slice(0,64000)+'\n'))}
+go.onclick=async()=>{
+  go.disabled=true;log.textContent='';statusLine.textContent='Запуск…';
+  try{
+    if(!py)py=await loadPyodide({indexURL:'https://nova.invalid/',stdout:write,stderr:write,stdin:()=>null});
+    const result=await py.runPythonAsync(edit.value);
+    if(result!==undefined)write(String(result));
+    statusLine.textContent='Выполнено';
+  }catch(e){write(String(e));statusLine.textContent='Ошибка'}finally{go.disabled=false}
+};
+</script></html>

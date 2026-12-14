@@ -8,3 +8,8 @@
 /llama/
 /native/
 /assets/
+/tests/
+/test.jar
+/test.mcpack
+/pyodide-*.tgz
+/resources.zip
