@@ -1,0 +1,25 @@
+name: Install check
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/install.yml']
+permissions:
+  contents: read
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          gh release download fix-49385731522 -p NovaAI-Compact.apk
+          sudo chmod 666 /dev/kvm
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: python3 smoke.py
