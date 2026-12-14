@@ -1,0 +1,18 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Змейка</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#24354a,#101322 65%);color:#fafaff;display:grid;place-items:center;height:100vh;font:16px system-ui;touch-action:none;user-select:none}main{width:min(90vw,68vh,500px)}header,footer{display:flex;align-items:center;justify-content:space-between;gap:6px}header{margin-bottom:12px}b{color:#8cffc8;font-size:22px}canvas{width:100%;background:#111827;border-radius:18px;border:1px solid #ffffff20}button{border:none;background:#8cffc8;color:#111827;font:600 14px system-ui;padding:12px 18px;border-radius:24px}button:active{transform:scale(.94)}footer{margin-top:12px;color:#b9c5dd;font-size:13px}@media(max-height:340px){main{width:58vh}footer{margin-top:0}header{margin:0}}
+</style></head><body><main><header><strong>Змейка</strong><b id="score">0</b></header><canvas width="600" height="600" id="board"></canvas><footer><span id="hint">Управление свайпами</span><button id="play">Играть</button></footer></main>
+<script>
+const c=document.querySelector('canvas'),g=c.getContext('2d'),btn=document.querySelector('button');
+let snake,dir,next,food,timer,start,dead;
+function reset(){snake=[208,207,206,205];dir=next=1;food=213;dead=false;draw()}
+function dot(p,r,color){g.beginPath();g.fillStyle=color;g.arc(p%20*30+15,Math.floor(p/20)*30+15,r,0,Math.PI*2);g.fill()}
+function draw(){g.clearRect(0,0,600,600);for(let p=0;p<400;p++)dot(p,2,'#303952');snake.forEach((p,i)=>dot(p,15,i?'#5dd7ab':'#c2ffdc'));dot(food,14,'#ff7894');score.textContent=snake.length-4}
+function pause(end){clearInterval(timer);timer=null;dead=end;btn.textContent=end?'Заново':'Продолжить';hint.textContent=end?'Игра окончена':'Пауза'}
+function tick(){dir=next;let p=snake[0]+dir;if(p<0||p>=400||dir===1&&p%20===0||dir===-1&&p%20===19||snake.slice(0,-1).includes(p))return pause(true);snake.unshift(p);if(p!==food)snake.pop();else{if(snake.length===400){draw();pause(true);hint.textContent='Победа!';return}do{food=Math.floor(Math.random()*400)}while(snake.includes(food))}draw()}
+btn.onclick=()=>{if(timer)return pause(false);if(dead)reset();timer=setInterval(tick,175);btn.textContent='Пауза';hint.textContent='Управление свайпами'};
+function turn(d){if(d&&dir!==-d)next=d}
+window.onkeydown=e=>turn({ArrowUp:-20,ArrowDown:20,ArrowLeft:-1,ArrowRight:1}[e.key]);
+window.onpointerdown=e=>start=[e.clientX,e.clientY];window.onpointerup=e=>{if(!start)return;let x=e.clientX-start[0],y=e.clientY-start[1];if(Math.max(Math.abs(x),Math.abs(y))>10)turn(Math.abs(x)>Math.abs(y)?Math.sign(x):Math.sign(y)*20)};
+document.onvisibilitychange=()=>{if(document.hidden&&timer)pause(false)};reset();
+</script></body></html>
