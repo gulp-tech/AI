@@ -3,14 +3,15 @@ package tech.gulp.coder;
 import java.io.*;
 import java.util.*;
 
-/** Five-class tanh network trained by train_router.py. No permissions or tool calls. */
+/** Six-class tanh network trained by train_router.py. No permissions or tool calls. */
 final class TaskRouter {
-    static final String[] TITLES={"Ответ на вопрос","Исправление кода","Создание игры","Разработка для Minecraft","Написание кода"};
+    static final String[] TITLES={"Ответ на вопрос","Исправление кода","Создание игры","Разработка для Minecraft","Написание кода","Монтаж видео"};
     static final String[] HINTS={"",
         "For debugging, explain the likely cause, show a minimal fix and one way to verify it. Ask for the error if needed.",
         "For games, include playable controls suited to the device, scoring, restart and collision checks.",
         "For Minecraft, respect the specified edition and version. Do not mix Bukkit and Bedrock APIs. Include required manifest and dependencies.",
-        "For coding requests, provide a runnable example, required dependencies and a small test. Never claim tests ran unless verified."};
+        "For coding requests, provide a runnable example, required dependencies and a small test. Never claim tests ran unless verified.",
+        "For video editing give a timeline in seconds with shots, cuts, captions and audio cues. Distinguish suggestions from dated trend evidence. Never claim to have watched footage from text snippets."};
     private final Map<String,double[]> inputs=new HashMap<>();
     private final double[][] outputs=new double[TITLES.length][];
     TaskRouter(InputStream stream)throws IOException{

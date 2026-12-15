@@ -124,7 +124,7 @@ public class Main extends Activity {
             if(NovaService.screen!=Main.this)return;
             for(String id:live.keySet()){
                 NovaService.Job j=NovaService.jobs.get(id);if(j==null)continue;
-                String msg=j.cancelled?"Остановлено":j.started==0?"В очереди":(j.first<0?"Думаю · ":"Пишу · ")+Rules.duration(j.elapsed())+"  ·  "+(j.first<0?j.phase:TaskRouter.TITLES[j.task]);
+                String msg=j.cancelled?"Остановлено":j.started==0?"В очереди":(j.first<0?"Думаю · ":"Пишу · ")+Rules.duration(j.elapsed())+"  ·  "+(j.first<0?j.phase:TaskRouter.TITLES[j.task])+j.events;
                 phases.get(id).setText(msg);
                 TextView v=live.get(id);String partial=j.partial;
                 if(!partial.contentEquals(v.getText())){v.setText(partial);bottom();}
@@ -518,11 +518,92 @@ public class Main extends Activity {
         });shape(go,0xff6153db,18);go.setTextColor(-1);f.addView(go);
         d.setContentView(scroll);pop(d,scroll);
     }
+    java.util.function.Consumer<Uri> movieOpen,movieSave;
+    EditText movieField(LinearLayout body,String hint){
+        EditText e=new EditText(this);e.setSingleLine();e.setTextColor(WHITE);e.setHintTextColor(MUTED);e.setHint(hint);body.addView(e);return e;
+    }
+    void movie(){
+        Dialog d=page();ScrollView scroll=new ScrollView(this);LinearLayout f=box(false);pad(f,18,12);scroll.addView(f);
+        LinearLayout top=box(true);top.addView(icon("close","Закрыть",d::dismiss));top.addView(label("Видеомонтаж",22,WHITE));f.addView(top);
+        VideoView screen=new VideoView(this);f.addView(screen,-1,dp(186));screen.setMediaController(new MediaController(this));
+        TextView report=label("Выберите MP4 или найдите ролик на Pexels",15,LILAC);f.addView(report);
+        class Clip {
+            Uri uri;File temp;boolean busy;
+            void update(String msg){runOnUiThread(()->{if(d.isShowing())report.setText(msg);});}
+            void open(Uri value,File file){
+                if(!d.isShowing()){if(file!=null)file.delete();return;}
+                screen.stopPlayback();if(temp!=null)temp.delete();temp=file;uri=value;
+                screen.setVideoURI(value);screen.setOnPreparedListener(mp->screen.seekTo(1));
+                busy=true;update("Сравниваю яркость 16 кадров по всей длине…");
+                worker.execute(()->{
+                    try{update(Movie.inspect(Main.this,value));}catch(Exception e){update("Кадры не прочитаны. Попробуйте MP4 H.264.");}
+                    finally{runOnUiThread(()->busy=false);}
+                });
+            }
+            boolean ready(){if(busy)notice("Дождитесь завершения операции");return !busy;}
+        }
+        Clip clip=new Clip();movieOpen=u->clip.open(u,null);
+        f.addView(action("Открыть видео",()->{if(clip.ready())startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("video/*"),14);}));
+        EditText begin=movieField(f,"Начало, секунд · 0"),finish=movieField(f,"Конец, секунд · до конца ролика");
+        CheckBox mute=new CheckBox(this);mute.setText("Убрать звук");mute.setTextColor(WHITE);f.addView(mute);
+        f.addView(label("Без перекодирования. Начало сдвигается к предыдущему ключевому кадру. Сохраняйте в новый файл.",13,MUTED));
+        TextView save=action("Экспорт MP4",()->{
+            if(!clip.ready())return;if(clip.uri==null){notice("Сначала выберите видео");return;}
+            try{
+                long a=begin.length()==0?0:micros(begin),b=finish.length()==0?Long.MAX_VALUE:micros(finish);
+                if(b<=a)throw new NumberFormatException();boolean silent=mute.isChecked();Uri src=clip.uri;
+                movieSave=dst->{
+                    if(src.equals(dst)){notice("Нужен новый файл");return;}
+                    clip.busy=true;clip.update("Готовлю дорожки…");worker.execute(()->{
+                        try{Movie.cut(this,src,dst,a,b,silent,clip::update);}
+                        catch(Exception e){clip.update("Экспорт не завершён. Проверьте диапазон, свободное место и формат (H.264 + AAC). Удалите неполный файл.");}
+                        finally{runOnUiThread(()->clip.busy=false);}
+                    });
+                };
+                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("video/mp4").putExtra(Intent.EXTRA_TITLE,"Nova-clip.mp4"),15);
+            }catch(NumberFormatException e){notice("Нужны секунды от 0, конец позже начала");}
+        });shape(save,0xff6153db,18);save.setTextColor(-1);f.addView(save);
+        f.addView(action("Тренды монтажа → в чат",()->{
+            if(!clip.ready())return;
+            String topic="Популярные стили видеомонтажа Shorts Reels "+new java.text.SimpleDateFormat("MMMM yyyy",new Locale("ru")).format(new Date());
+            if(input.length()>0||!attachments.isEmpty()){notice("Сначала освободите поле чата и уберите вложения");return;}
+            d.dismiss();input.setText(topic+". Сравни источники по датам, предложи монтаж на 15 секунд.");search(true);
+        }));
+        f.addView(label("Стоковые видео · Pexels",19,WHITE));
+        f.addView(label("Поиск отправит только запрос и ключ Pexels. Нажмите результат для загрузки до 64 МБ во временный файл и анализа. Проверьте лицензию перед публикацией.",14,MUTED));
+        EditText term=movieField(f,"Например, city sunset"),key=movieField(f,"API-ключ Pexels");key.setInputType(129);key.setSaveEnabled(false);key.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        LinearLayout results=box(false);
+        f.addView(action("Искать на Pexels",()->{
+            if(!clip.ready())return;String q=term.getText().toString().trim(),k=key.getText().toString().trim();
+            if(q.isEmpty()||k.isEmpty()){notice("Введите запрос и ключ Pexels");return;}
+            results.removeAllViews();clip.busy=true;TextView status=label("Ищу подходящие MP4…",14,LILAC);results.addView(status);
+            worker.execute(()->{
+                try{Map<String,String> found=Movie.search(q,k);runOnUiThread(()->{
+                    status.setText(found.isEmpty()?"Нет подходящих MP4":"Скачать и открыть:");
+                    found.forEach((name,url)->results.addView(action(name,()->{
+                        if(!clip.ready())return;clip.busy=true;status.setText("Скачиваю «"+name+"»…");
+                        worker.execute(()->{
+                            try{File file=Movie.download(this,url);runOnUiThread(()->{status.setText("Скачано · "+name);clip.open(Uri.fromFile(file),file);scroll.smoothScrollTo(0,0);});}
+                            catch(Exception e){runOnUiThread(()->{clip.busy=false;status.setText("Не удалось скачать MP4 до 64 МБ");});}
+                        });
+                    })));
+                });}catch(Exception e){runOnUiThread(()->status.setText("Проверьте сеть и ключ Pexels"));}
+                finally{runOnUiThread(()->clip.busy=false);}
+            });
+        }));f.addView(results);
+        d.setOnDismissListener(x->{screen.stopPlayback();movieOpen=movieSave=null;File file=clip.temp;if(file!=null)worker.execute(()->file.delete());});
+        d.setContentView(scroll);pop(d,scroll);
+    }
+    static long micros(EditText field){
+        double value=Double.parseDouble(field.getText().toString().replace(',','.'));
+        if(!Double.isFinite(value)||value<0||value>Long.MAX_VALUE/1e6)throw new NumberFormatException();return Math.round(value*1e6);
+    }
     void projects(){
         Dialog d=page();LinearLayout body=box(false);body.setBackgroundColor(BG);
         LinearLayout header=box(true);pad(header,12,8);header.addView(icon("close","Закрыть",d::dismiss));
         TextView title=label("Мои приложения",21,WHITE);title.setTypeface(Typeface.DEFAULT_BOLD);header.addView(title,flex());body.addView(header);
         ScrollView scroll=new ScrollView(this);LinearLayout cards=box(false);pad(cards,18,12);scroll.addView(cards);body.addView(scroll,-1,-1);
+        cards.addView(action("Видеомонтаж",this::movie));
         cards.addView(action("Фото и текстуры",()->art("")));
         TextView create=action("＋   Новый проект",()->{d.dismiss();editor("Мой проект","<!doctype html><html lang='ru'><head><meta charset='utf-8'><title>Мой проект</title></head><body style='font:18px system-ui;padding:24px'><h1>Привет!</h1></body></html>",0);});
         shape(create,0xff6153db,16);create.setTextColor(0xffffffff);cards.addView(create,-1,-2);
@@ -746,6 +827,7 @@ public class Main extends Activity {
     void lock(boolean value){busy=value;attach.setEnabled(!value);send.setImageResource(getResources().getIdentifier(value?"stop":"send","drawable",getPackageName()));send.setContentDescription(value?"Остановить":"Отправить");}
     protected void onActivityResult(int id,int result,Intent data){
         super.onActivityResult(id,result,data);if(id==8){notifications();return;}if(result!=RESULT_OK||data==null)return;
+        if(id==14||id==15){java.util.function.Consumer<Uri> pick=id==14?movieOpen:movieSave;if(pick!=null&&data.getData()!=null)pick.accept(data.getData());return;}
         if(id==13){if(artPicker!=null)artPicker.accept(data.getData());return;}
         if(id==12){
             worker.execute(()->{
@@ -813,6 +895,7 @@ public class Main extends Activity {
     void ask(boolean confirmed){
         String q=input.getText().toString().trim();if(q.isEmpty()){input.setError("Введите запрос");return;}
         if(busy)return;
+        if(q.toLowerCase(Locale.ROOT).matches("(открой видеомонтаж|видеомонтаж|(?:смонтируй|обрежь) (?:видео|ролик))")){input.setText("");movie();return;}
         if(attachments.isEmpty()&&q.toLowerCase(Locale.ROOT).matches("(?s)^(нарисуй|(?:создай|сгенерируй|сделай) (?:мне )?(?:фото|картинк|изображени|текстур|иллюстраци)).*")){art(q);return;}
         if(shortcut(q))return;
         if(needsImport()&&!Rules.identity(q)){chooseModel();return;}

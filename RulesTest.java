@@ -2,6 +2,7 @@ package tech.gulp.coder;
 public class RulesTest {
     public static void main(String[] args)throws Exception{
         TaskRouter router=new TaskRouter(new java.io.FileInputStream("runtime/tasks.tsv"));
+        assert router.classify("смонтируй видео")==5;
         assert router.classify("привет")==0;
         assert router.classify("почини этот сайт")==1;
         assert router.classify("сделай игру про танки")==2;

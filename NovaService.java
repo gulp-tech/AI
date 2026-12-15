@@ -24,11 +24,13 @@ public final class NovaService extends Service {
         volatile long started,first=-1;
         volatile int task;
         volatile String phase="В очереди",partial="";
+        volatile String events="";
+        void note(String text){events+="\n• "+text;}
         volatile boolean cancelled;
         volatile java.net.HttpURLConnection connection;
         Job(String id,String chat){this.id=id;this.chat=chat;}
         long elapsed(){return SystemClock.elapsedRealtime()-started;}
-        void token(){if(first<0)first=elapsed();}
+        void token(){if(first<0){note("Начинаю выводить ответ.");first=elapsed();}}
     }
     static boolean pending(String chat){
         for(Job j:jobs.values())if(chat.equals(j.chat))return true;
@@ -127,7 +129,7 @@ public final class NovaService extends Service {
             if(clock.cancelled)throw new CancellationException();
             if(cloud!=null){
                 boolean review=intent.getBooleanExtra("review",false);
-                clock.phase=review?"Проверяю ответ в облаке":"Запрашиваю OpenRouter";
+                clock.note("Отправляю подтверждённый текст в OpenRouter.");clock.phase=review?"Проверяю ответ в облаке":"Запрашиваю OpenRouter";
                 Cloud.run(clock,cloud,request,review,answer);
             }else{
             JSONArray history=new JSONArray(store.getString(clock.chat,"[]"));
@@ -147,7 +149,9 @@ public final class NovaService extends Service {
                 }catch(IOException ignored){clock.task=0;}
                 String prefix=turn("system",system+" "+TaskRouter.HINTS[clock.task])+past;
                 clock.phase=term==null?"Подготавливаю контекст":"Ищу источники в интернете";
+                clock.note(term==null?"Собираю контекст для ответа.":"Ищу материалы в Bing.");
                 String facts=term==null?"":lookup(term,links);
+                if(term!=null)clock.note(facts.isEmpty()?"Поиск не дал результатов. Отвечу без свежих данных.":"Добавляю в запрос выдержки из поиска. Ссылок: "+links.toString().trim().split("\n").length);
                 if(term!=null&&facts.isEmpty())outcome="Поиск без результатов · локальный ответ";
                 if(Rules.identity(q)){clock.token();answer.append(Rules.ID);}
                 else if(!stopped){
@@ -219,6 +223,7 @@ public final class NovaService extends Service {
         String query=Uri.encode(term),data="";
         try{String results=web(query,links);if(!results.isEmpty())return results;}catch(Exception ignored){links.setLength(0);}
         if(stopped)return "";
+        if(active!=null)active.note("Проверяю альтернативные источники.");
         try{
             String host=term.matches("(?s).*[А-Яа-яёЁ].*")?"ru":"en";
             JSONArray hits=json("https://"+host+".wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=2&srsearch="+query).getJSONObject("query").getJSONArray("search");
@@ -254,6 +259,7 @@ public final class NovaService extends Service {
             }finally{temp.delete();}
         }
         if(stopped)return;
+        clock.note("Запускаю локальную модель.");
         clock.phase=TaskRouter.TITLES[clock.task]+" · жду начало ответа";
         Process proc=new ProcessBuilder(getApplicationInfo().nativeLibraryDir+"/libcoder.so","-m",model.getPath(),"-ngl","0","-n","2048",prompt)
             .redirectError(new File("/dev/null")).start();

@@ -10,7 +10,7 @@ final class Rules {
         return ms/60000+" мин "+(ms/1000%60)+" с";
     }
     static boolean needsWeb(String query){
-        return query.toLowerCase(Locale.ROOT).matches("(?s).*(поищи|найди в интернете|проверь в интернете|загугли|проверь в сети|последн[а-я]+ верси[а-я]+|актуальн[а-я]+ верси[а-я]+|search the web|look up online).*" );
+        return query.toLowerCase(Locale.ROOT).matches("(?s).*(тренды монтажа|популярные стили видеомонтажа|поищи|найди в интернете|проверь в интернете|загугли|проверь в сети|последн[а-я]+ верси[а-я]+|актуальн[а-я]+ верси[а-я]+|search the web|look up online).*" );
     }
     static String context(String text){
         if(text.length()<=5400)return text;
