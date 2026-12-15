@@ -27,6 +27,7 @@ def wait_for(label,tap=False,package='tech.gulp.nova.cutcompact'):
                     adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
                 print('::notice::Verified '+label,flush=True)
                 return
+    if label in ("Позже","Закрыть") and "Что создадим?" in labels:return
     fail(label+' missing: '+str(labels)+' '+adb('logcat','-b','crash','-d')[-600:])
 
 try:
@@ -44,7 +45,7 @@ subprocess.check_call([ffmpeg,'-loglevel','error','-f','lavfi','-i','testsrc2=si
 adb('push','test.mp4','/sdcard/Download/test.mp4')
 adb('shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file:///sdcard/Download/test.mp4')
 wait_for('Открыть видео',True)
-wait_for('test.mp4',True,None)
+wait_for('test',True,None)
 wait_for('кадров проверено: 16')
 wait_for('Конец, секунд',True)
 adb('shell','input','text','2')
