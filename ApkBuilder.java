@@ -31,21 +31,36 @@ final class ApkBuilder {
     private static void put(ZipOutputStream z,String name,byte[] data)throws IOException{
         z.putNextEntry(new ZipEntry(name));z.write(data);z.closeEntry();
     }
-    static byte[] build(InputStream template,String title,String html,PrivateKey key,X509Certificate cert)throws Exception{
+    static byte[] build(InputStream template,String title,String html,byte[] icon,PrivateKey key,X509Certificate cert)throws Exception{
         if(title.trim().isEmpty()||title.length()>PLACEHOLDER.length()||title.matches("(?s).*[\\p{Cntrl}/\\\\].*"))throw new IOException("Название: от 1 до 32 знаков без / и \\");
         if(html.trim().isEmpty()||html.length()>1000000)throw new IOException("Проверьте размер HTML");
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();boolean manifest=false,dex=false;
-        try(ZipInputStream in=new ZipInputStream(template);ZipOutputStream out=new ZipOutputStream(bytes)){
+        Map<String,byte[]> entries=new LinkedHashMap<>();
+        try(ZipInputStream in=new ZipInputStream(template)){
             ZipEntry entry;byte[] buf=new byte[8192];
             while((entry=in.getNextEntry())!=null){
-                String path=entry.getName();if(!path.equals("AndroidManifest.xml")&&!path.equals("classes.dex"))continue;
+                String path=entry.getName();if(!path.equals("AndroidManifest.xml")&&!path.equals("classes.dex")&&!path.equals("resources.arsc")&&!path.equals("res/drawable/badge.png"))continue;
                 ByteArrayOutputStream chunk=new ByteArrayOutputStream();int n;while((n=in.read(buf))!=-1)chunk.write(buf,0,n);
                 byte[] data=chunk.toByteArray();
                 if(path.equals("AndroidManifest.xml")){
                     replace(data,"app.nova.p0000000000000000",packageName(title));replace(data,PLACEHOLDER,title);manifest=true;
-                }else dex=true;
-                put(out,path,data);
+                }else if(path.equals("classes.dex"))dex=true;
+                entries.put(path,data);
             }
+        }
+        try(ZipOutputStream out=new ZipOutputStream(bytes)){
+            // resources.arsc must be stored and aligned to 4 bytes. First local header: 30+14.
+            byte[] table=entries.remove("resources.arsc");
+            byte[] pkg="app.nova.p0000000000000000".getBytes(StandardCharsets.UTF_16LE);
+            for(int i=0;i<=table.length-pkg.length;i++){
+                int n=0;while(n<pkg.length&&table[i+n]==pkg[n])n++;
+                if(n==pkg.length){System.arraycopy(packageName(title).getBytes(StandardCharsets.UTF_16LE),0,table,i,n);break;}
+            }
+            ZipEntry res=new ZipEntry("resources.arsc");CRC32 crc=new CRC32();crc.update(table);
+            res.setMethod(ZipEntry.STORED);res.setSize(table.length);res.setCompressedSize(table.length);res.setCrc(crc.getValue());
+            out.putNextEntry(res);out.write(table);out.closeEntry();
+            if(icon!=null)entries.put("res/drawable/badge.png",icon);
+            for(Map.Entry<String,byte[]> item:entries.entrySet())put(out,item.getKey(),item.getValue());
             put(out,"assets/index.html",html.getBytes(StandardCharsets.UTF_8));
         }
         if(!manifest||!dex)throw new IOException("Нет шаблона приложения");
