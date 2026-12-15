@@ -24,7 +24,7 @@ jobs:
           key: engine-${{ hashFiles('native.sh') }}
       - name: Build small APK
         run: |
-          sed -i s@tech.gulp.nova.pro8@tech.gulp.nova.pro8compact@g AndroidManifest.xml
+          sed -i s@tech.gulp.nova.orbit@tech.gulp.nova.orbitcompact@g AndroidManifest.xml
           LITE=1 bash build.sh
           mv NovaAI.apk NovaAI-Compact.apk
       - name: Verify extraction from published 0.3
@@ -37,4 +37,4 @@ jobs:
       - name: Publish recovery
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "fix-$GITHUB_RUN_ID" NovaAI-Compact.apk --target "$GITHUB_SHA" --prerelease --title 'NovaAI 0.8 · Compact 64-bit' --notes 'Choose Pro for automatic 4.68 GB download, or Lite to import the previous full APK.'
+        run: gh release create "fix-$GITHUB_RUN_ID" NovaAI-Compact.apk --target "$GITHUB_SHA" --prerelease --title 'NovaAI 0.9 · Compact 64-bit' --notes 'Choose Pro for automatic 4.68 GB download, or Lite to import the previous full APK.'

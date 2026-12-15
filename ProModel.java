@@ -40,6 +40,24 @@ final class ProModel {
             transfer(input,offset,out,"Загрузка Pro");
         }
     }
+    // Digest bytes as they arrive. Only a resumed prefix requires a disk read.
+    void install(InputStream input,long offset)throws IOException{
+        if(offset!=0&&offset!=part.length())throw new IOException("Позиция загрузки изменилась");
+        if(part.getParentFile().getUsableSpace()+part.length()<size+268435456L)throw new IOException("Недостаточно места для модели");
+        MessageDigest digest;
+        try{digest=MessageDigest.getInstance("SHA-256");}catch(NoSuchAlgorithmException e){throw new AssertionError(e);}
+        if(offset>0){
+            report.accept("Проверка сохранённой части…");
+            try(InputStream prefix=new FileInputStream(part)){
+                byte[] buf=new byte[524288];int n;
+                while((n=prefix.read(buf))!=-1){check();digest.update(buf,0,n);}
+            }
+        }
+        try(OutputStream out=new DigestOutputStream(new BufferedOutputStream(new FileOutputStream(part,offset>0),524288),digest)){
+            transfer(input,offset,out,"Загрузка Pro");
+        }
+        publish(digest);
+    }
     void verify()throws IOException{
         MessageDigest digest;
         try{digest=MessageDigest.getInstance("SHA-256");}catch(NoSuchAlgorithmException e){throw new AssertionError(e);}
@@ -49,12 +67,25 @@ final class ProModel {
                 public void write(byte[] bytes,int start,int count){digest.update(bytes,start,count);}
             },"Проверка Pro");
         }
+        publish(digest);
+    }
+    void publish(MessageDigest digest)throws IOException{
         StringBuilder actual=new StringBuilder();
         for(byte b:digest.digest())actual.append(String.format(Locale.ROOT,"%02x",b&255));
         if(!hash.contentEquals(actual)){part.delete();throw new IOException("Неверная модель или файл повреждён");}
         check();if(!part.renameTo(model))throw new IOException("Не удалось сохранить модель");
     }
     void download()throws IOException{
+        for(int attempt=0;;attempt++){
+            try{downloadOnce();return;}
+            catch(SocketException|SocketTimeoutException|EOFException|UnknownHostException e){
+                check();if(attempt>=3)throw e;
+                report.accept("Связь прервалась · повтор "+(attempt+1)+"/3");
+                try{Thread.sleep(1500L<<attempt);}catch(InterruptedException interrupted){throw new CancellationException();}
+            }
+        }
+    }
+    void downloadOnce()throws IOException{
         long offset=part.length();if(offset==size){verify();return;}
         URL url=new URL(URL_STR);
         for(int hops=0;hops<8;hops++){
@@ -69,9 +100,9 @@ final class ProModel {
                 if(code>=300&&code<400&&conn.getHeaderField("Location")!=null){url=new URL(url,conn.getHeaderField("Location"));continue;}
                 if(code==200)offset=0;
                 else if(code!=206||!String.valueOf(conn.getHeaderField("Content-Range")).startsWith("bytes "+offset+"-"))throw new IOException("Сервер: "+code);
-                try(InputStream in=conn.getInputStream()){copy(in,offset);}
+                try(InputStream in=conn.getInputStream()){install(in,offset);}
             }finally{conn.disconnect();}
-            verify();return;
+            return;
         }
         throw new IOException("Слишком много перенаправлений");
     }
