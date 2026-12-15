@@ -1,0 +1,15 @@
+name: Test APK export
+on:
+  push:
+    paths: [ApkBuilder.java, 'player/**', '.github/workflows/player.yml']
+permissions:
+  contents: read
+jobs:
+  player:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -eo pipefail
+          trap 'echo "::error::$(tail -c 900 test.log | tr "\n" " ")"' ERR
+          sed '/^mkdir classes dex/,$d' build.sh | bash >test.log 2>&1
