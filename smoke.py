@@ -54,7 +54,10 @@ wait_for("Закрыть",True)
 wait_for('Пример  ·  Змейка',True)
 wait_for('Собрать APK',True)
 wait_for('Save',True,None)
-time.sleep(2)
+wait_for("Собрать APK")
+for _ in range(20):
+    if adb("shell","stat","-c","%s","/sdcard/Download/Змейка.apk").strip() not in ("0",""):break
+    time.sleep(1)
 import hashlib
 pkg='app.nova.p'+hashlib.sha256('Змейка'.encode()).hexdigest()[:16]
 try:
