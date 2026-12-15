@@ -11,7 +11,7 @@ d8 --lib "$sdk" --min-api 28 --output dex classes/tech/gulp/coder/*.class
 aapt2 compile --dir res -o resources.zip
 aapt2 link resources.zip -I "$sdk" --manifest AndroidManifest.xml -o base.apk
 zip -j base.apk dex/classes.dex LLAMA-LICENSE
-zip base.apk lib/arm64-v8a/libcoder.so
+zip base.apk lib/*/libcoder.so
 cp runtime/snake.html runtime/tasks.tsv assets/
 zip -r base.apk assets/python assets/template.bin assets/snake.html assets/tasks.tsv
 if [[ ${LITE:-0} != 1 ]]; then zip -0 base.apk assets/model.gguf assets/LICENSE assets/source.txt; fi

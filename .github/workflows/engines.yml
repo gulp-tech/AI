@@ -1,0 +1,22 @@
+name: Native engines
+on:
+  push:
+    paths: ['native.sh']
+permissions: {contents: read}
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        id: engine
+        with:
+          path: lib
+          key: engine-${{ hashFiles('native.sh') }}
+      - if: steps.engine.outputs.cache-hit != 'true'
+        run: bash native.sh
+      - if: steps.engine.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: lib
+          key: engine-${{ hashFiles('native.sh') }}
