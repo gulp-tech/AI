@@ -20,7 +20,7 @@ def wait_for(label,tap=False):
         for node in root.iter('node'):
             text=node.get('text') or node.get('content-desc') or ''
             if text:labels.append(text)
-            if label in text and node.get('package')=='tech.gulp.nova.pro8compact':
+            if label.lower() in text.lower() and node.get('package')=='tech.gulp.nova.orbitcompact':
                 if tap:
                     x,y,r,b=map(int,re.findall(r'\d+',node.get('bounds')))
                     if x>=r or y>=b:continue
@@ -30,21 +30,23 @@ def wait_for(label,tap=False):
     fail(label+' missing: '+str(labels)+' '+adb('logcat','-b','crash','-d')[-600:])
 
 try:
-    adb('install','NovaAI-Compact.apk')
-    adb('shell','am','start','-W','-n','tech.gulp.nova.pro8compact/tech.gulp.coder.Main')
+    adb('install','-g','NovaAI-Compact.apk')
+    adb('shell','am','start','-W','-n','tech.gulp.nova.orbitcompact/tech.gulp.coder.Main')
 except subprocess.CalledProcessError as e:fail(e.output)
-wait_for('Скачать Pro',True)
-wait_for('Загрузить',True)
-wait_for('Загрузка Pro')
-wait_for('Остановить',True)
-wait_for('Пауза')
-wait_for('NovaAI Lite',True)
-wait_for('Продолжить загрузку Pro')
+wait_for('Позже',True)
 wait_for('Lite · 1,5',True)
-wait_for('Чем могу помочь')
-wait_for('Создать игру',True)
-wait_for('Играть',True)
-wait_for('Заново')
-wait_for('На весь экран',True)
-wait_for('Выйти из полного экрана',True)
-wait_for('Закрыть',True)
+wait_for('Что создадим')
+wait_for('Спросите NovaAI',True)
+adb('shell','input','text','who%sare%syou')
+wait_for('Отправить',True)
+wait_for('Я NovaAI.')
+wait_for('Сменить тему',True)
+wait_for('Я NovaAI.')
+wait_for('Новый чат',True)
+wait_for('Что создадим')
+wait_for('История чатов',True)
+wait_for('who are you',True)
+wait_for('Я NovaAI.')
+adb('shell','input','keyevent','KEYCODE_HOME')
+adb('shell','am','start','-W','-n','tech.gulp.nova.orbitcompact/tech.gulp.coder.Main')
+wait_for('Я NovaAI.')
