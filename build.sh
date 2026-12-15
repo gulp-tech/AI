@@ -9,7 +9,7 @@ bash runtime.sh
 javac --release 8 -d tests ProModel.java ProTest.java TaskRouter.java Rules.java RulesTest.java IntentWeights.java
 java -ea -cp tests tech.gulp.coder.RulesTest
 java -ea -cp tests tech.gulp.coder.ProTest
-javac --release 8 -encoding UTF-8 -cp "$sdk" -d classes Main.java DeviceBuild.java ApkBuilder.java Aurora.java Cloud.java NovaService.java ProModel.java TaskRouter.java BrowserFile.java Rules.java ModelImport.java Packs.java IntentWeights.java
+javac --release 8 -encoding UTF-8 -cp "$sdk" -d classes Main.java Art.java DeviceBuild.java ApkBuilder.java Aurora.java Cloud.java NovaService.java ProModel.java TaskRouter.java BrowserFile.java Rules.java ModelImport.java Packs.java IntentWeights.java
 d8 --lib "$sdk" --min-api 28 --output dex classes/tech/gulp/coder/*.class
 aapt2 compile --dir res -o resources.zip
 aapt2 link resources.zip -I "$sdk" --manifest AndroidManifest.xml -o base.apk

@@ -460,11 +460,70 @@ public class Main extends Activity {
         content.setFitsSystemWindows(true);reveal(content);
     }
     Dialog page(){return new Dialog(this,light?android.R.style.Theme_Material_Light_NoActionBar:android.R.style.Theme_Material_NoActionBar);}
+    java.util.function.Consumer<Uri> artPicker;
+    void art(String initial){
+        Dialog d=page();ScrollView scroll=new ScrollView(this);LinearLayout f=box(false);pad(f,18,16);scroll.addView(f);
+        LinearLayout head=box(true);head.addView(icon("close","Закрыть",d::dismiss));head.addView(label("Фото и текстуры",22,WHITE));f.addView(head);
+        ImageView image=new ImageView(this);shape(image,PANEL,18);f.addView(image,-1,dp(196));
+        TextView info=label("Откройте фото или создайте текстуру",14,LILAC);f.addView(info);
+        class State {
+            android.graphics.Bitmap source,result;int size;boolean working;
+            void render(){
+                if(source==null)return;
+                result=Art.tile(source,size);
+                android.graphics.drawable.BitmapDrawable drawable=new android.graphics.drawable.BitmapDrawable(getResources(),size==0?result:Art.preview(result));
+                drawable.setFilterBitmap(size==0);image.setImageDrawable(drawable);reveal(image);
+                info.setText(result.getWidth()+" × "+result.getHeight()+(size==0?" · фото":" · повтор 3 × 3, экспорт одной плитки"));
+            }
+            void load(Callable<android.graphics.Bitmap> task){
+                if(working){notice("Дождитесь результата");return;}
+                working=true;info.setText("Создаю изображение…");
+                new Thread(()->{
+                    try{android.graphics.Bitmap b=task.call();runOnUiThread(()->{working=false;if(d.isShowing()){source=b;render();}});}
+                    catch(Exception e){runOnUiThread(()->{working=false;info.setText(e instanceof IOException?e.getMessage():"Нет изображения. Проверьте модель и запрос.");});}
+                }).start();
+            }
+        }
+        State state=new State();LinearLayout sizes=box(true);f.addView(sizes);
+        for(int n:new int[]{0,16,32,64,128})sizes.addView(action(n==0?"Фото":""+n,()->{state.size=n;state.render();}),flex());
+        f.addView(action("Сохранить PNG",()->{
+            android.graphics.Bitmap b=state.result;if(b==null){notice("Сначала создайте изображение");return;}
+            worker.execute(()->{ByteArrayOutputStream out=new ByteArrayOutputStream();b.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);byte[] bytes=out.toByteArray();runOnUiThread(()->saveBytes("Nova-"+System.currentTimeMillis()+".png",bytes));});
+        }));
+        artPicker=uri->state.load(()->{try(InputStream in=getContentResolver().openInputStream(uri)){return Art.decode(Art.read(in));}});
+        d.setOnDismissListener(x->artPicker=null);
+        f.addView(action("Открыть фото с устройства",()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*"),13)));
+        f.addView(label("Без интернета · случайная текстура",14,MUTED));
+        LinearLayout presets=box(true);f.addView(presets);
+        for(String name:new String[]{"Камень","Мох","Лава"})presets.addView(action(name,()->{
+            if(state.working)return;
+            int base=name.equals("Мох")?0x668947:name.equals("Лава")?0xdc6027:0x858393;
+            Random r=new Random();android.graphics.Bitmap b=android.graphics.Bitmap.createBitmap(64,64,android.graphics.Bitmap.Config.ARGB_8888);
+            for(int y=0;y<64;y++)for(int x=0;x<64;x++)b.setPixel(x,y,0xff000000|base+(r.nextInt(65)-32)*0x010101);
+            state.source=b;if(state.size==0)state.size=32;state.render();
+        }),flex());
+        f.addView(label("Генерация по описанию",19,WHITE));
+        EditText p=new EditText(this);p.setHint("Например, маяк у моря на рассвете");p.setText(initial);p.setTextColor(WHITE);p.setHintTextColor(MUTED);f.addView(p);
+        CheckBox texture=new CheckBox(this);texture.setText("Игровая текстура · квадрат, без теней и рамок");texture.setTextColor(WHITE);texture.setChecked(initial.toLowerCase(Locale.ROOT).contains("текстур"));f.addView(texture);
+        EditText model=new EditText(this);model.setSingleLine();model.setTextColor(WHITE);model.setText(store.getString("artModel","google/gemini-2.5-flash-image"));f.addView(model);
+        EditText key=new EditText(this);key.setHint(Cloud.sessionKey.isEmpty()?"Ключ OpenRouter":"Ключ уже в памяти");key.setHintTextColor(MUTED);key.setTextColor(WHITE);key.setInputType(129);key.setSaveEnabled(false);key.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);f.addView(key);
+        f.addView(label("OpenRouter и модель получат описание и настройки стиля. Фото и история не отправляются. Возможна плата. Ключ хранится в памяти.",14,MUTED));
+        TextView go=action("Отправить и создать",()->{
+            String token=key.length()==0?Cloud.sessionKey:key.getText().toString().trim(),id=model.getText().toString().trim(),text=p.getText().toString().trim();
+            if(token.isEmpty()||id.isEmpty()||text.isEmpty()){notice("Нужны ключ, модель и описание");return;}
+            if(state.working)return;
+            Cloud.sessionKey=token;key.setText("");key.setHint("Ключ уже в памяти");store.edit().putString("artModel",id).apply();
+            String style=texture.isChecked()?"Create one seamless square pixel art texture, orthographic, edge to edge, uniform lighting, no borders, text or shadows: ":"Generate one image: ";
+            state.size=texture.isChecked()?32:0;state.load(()->Art.generate(style+text,id,token));
+        });shape(go,0xff6153db,18);go.setTextColor(-1);f.addView(go);
+        d.setContentView(scroll);pop(d,scroll);
+    }
     void projects(){
         Dialog d=page();LinearLayout body=box(false);body.setBackgroundColor(BG);
         LinearLayout header=box(true);pad(header,12,8);header.addView(icon("close","Закрыть",d::dismiss));
         TextView title=label("Мои приложения",21,WHITE);title.setTypeface(Typeface.DEFAULT_BOLD);header.addView(title,flex());body.addView(header);
         ScrollView scroll=new ScrollView(this);LinearLayout cards=box(false);pad(cards,18,12);scroll.addView(cards);body.addView(scroll,-1,-1);
+        cards.addView(action("Фото и текстуры",()->art("")));
         TextView create=action("＋   Новый проект",()->{d.dismiss();editor("Мой проект","<!doctype html><html lang='ru'><head><meta charset='utf-8'><title>Мой проект</title></head><body style='font:18px system-ui;padding:24px'><h1>Привет!</h1></body></html>",0);});
         shape(create,0xff6153db,16);create.setTextColor(0xffffffff);cards.addView(create,-1,-2);
         cards.addView(action("Открыть файл HTML",()->{d.dismiss();startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),12);}));
@@ -537,7 +596,7 @@ public class Main extends Activity {
     void saveBytes(String file,byte[] bytes){
         export=bytes;
         startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-            .setType(file.endsWith(".apk")?"application/vnd.android.package-archive":"application/octet-stream").putExtra(Intent.EXTRA_TITLE,file),2);
+            .setType(file.endsWith(".png")?"image/png":file.endsWith(".apk")?"application/vnd.android.package-archive":"application/octet-stream").putExtra(Intent.EXTRA_TITLE,file),2);
     }
     void plugin(){
         LinearLayout form=box(false);pad(form,20,6);
@@ -687,6 +746,7 @@ public class Main extends Activity {
     void lock(boolean value){busy=value;attach.setEnabled(!value);send.setImageResource(getResources().getIdentifier(value?"stop":"send","drawable",getPackageName()));send.setContentDescription(value?"Остановить":"Отправить");}
     protected void onActivityResult(int id,int result,Intent data){
         super.onActivityResult(id,result,data);if(id==8){notifications();return;}if(result!=RESULT_OK||data==null)return;
+        if(id==13){if(artPicker!=null)artPicker.accept(data.getData());return;}
         if(id==12){
             worker.execute(()->{
                 try(InputStream in=getContentResolver().openInputStream(data.getData())){
@@ -753,6 +813,7 @@ public class Main extends Activity {
     void ask(boolean confirmed){
         String q=input.getText().toString().trim();if(q.isEmpty()){input.setError("Введите запрос");return;}
         if(busy)return;
+        if(attachments.isEmpty()&&q.toLowerCase(Locale.ROOT).matches("(?s)^(нарисуй|(?:создай|сгенерируй|сделай) (?:мне )?(?:фото|картинк|изображени|текстур|иллюстраци)).*")){art(q);return;}
         if(shortcut(q))return;
         if(needsImport()&&!Rules.identity(q)){chooseModel();return;}
         if(q.length()>4000){notice("Запрос до 4000 символов");return;}

@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="tech.gulp.nova.forge" android:versionCode="14" android:versionName="1.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="tech.gulp.nova.forge" android:versionCode="15" android:versionName="1.2">
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.WAKE_LOCK"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
