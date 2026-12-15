@@ -22,7 +22,7 @@ final class ModelImport {
                     int n;
                     while((n=zip.read(buffer))!=-1){
                         total+=n;
-                        if(total>16000000)throw new IOException("Выберите APK NovaAI 0.2 или 0.3");
+                        if(total>67108864L)throw new IOException("Выберите полный APK NovaAI с моделью Lite");
                     }
                     continue;
                 }

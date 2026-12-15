@@ -252,7 +252,7 @@ public class Main extends Activity {
         String[] items={installed?"Pro · 7,62 млрд":partial?"Продолжить загрузку Pro":"Скачать Pro · 4,68 ГБ", "Lite · 1,5 млрд",installed?"Удалить веса Pro":"Выбрать файл Pro (.gguf)","Облачный запрос · OpenRouter"};
         new AlertDialog.Builder(this).setTitle("Режим NovaAI").setItems(items,(d,i)->{
             if(i==3){cloud(null);return;}
-            if(i==1){selectMode(false);status.setText("");return;}
+            if(i==1){selectMode(false);status.setText("");if(needsImport())chooseModel();return;}
             if(i==0&&installed){selectMode(true);status.setText("Pro · 7 615 616 512 параметров");return;}
             if(i==2&&installed){
                 if(!NovaService.jobs.isEmpty()){notice("Дождитесь окончания задач");return;}
@@ -291,7 +291,7 @@ public class Main extends Activity {
             String result;
             try(InputStream in=getContentResolver().openInputStream(uri)){
                 if(in==null)throw new IOException("Нет доступа к файлу");
-                ModelImport.extract(in,modelFile(),pct->{
+                ModelImport.extract(in,new File(getFilesDir(),"nova-v1.gguf"),pct->{
                     if(stopped)throw new CancellationException();
                     runOnUiThread(()->status.setText("Импорт модели · "+pct+"%"));
                 });
