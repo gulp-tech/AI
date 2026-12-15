@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          gh release download fix-49556260441 -p NovaAI-Compact.apk
+          gh release download fix-49634572222 -p NovaAI-Studio.apk
           sudo chmod 666 /dev/kvm
         env:
           GH_TOKEN: ${{ github.token }}
