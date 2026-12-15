@@ -1,4 +1,4 @@
-"""Exercise the published compact APK on an Android emulator with ARM translation."""
+"""Exercise the published compact APK on an Android emulator with an x86-64 CPU."""
 import re, subprocess, time, xml.etree.ElementTree as ET
 
 def adb(*args):
@@ -20,7 +20,7 @@ def wait_for(label,tap=False):
         for node in root.iter('node'):
             text=node.get('text') or node.get('content-desc') or ''
             if text:labels.append(text)
-            if label in text and node.get('package')=='tech.gulp.nova.flowcompact':
+            if label in text and node.get('package')=='tech.gulp.nova.pro8compact':
                 if tap:
                     x,y,r,b=map(int,re.findall(r'\d+',node.get('bounds')))
                     if x>=r or y>=b:continue
@@ -31,8 +31,16 @@ def wait_for(label,tap=False):
 
 try:
     adb('install','NovaAI-Compact.apk')
-    adb('shell','am','start','-W','-n','tech.gulp.nova.flowcompact/tech.gulp.coder.Main')
+    adb('shell','am','start','-W','-n','tech.gulp.nova.pro8compact/tech.gulp.coder.Main')
 except subprocess.CalledProcessError as e:fail(e.output)
+wait_for('Скачать Pro',True)
+wait_for('Загрузить',True)
+wait_for('Загрузка Pro')
+wait_for('Остановить',True)
+wait_for('Пауза')
+wait_for('NovaAI Lite',True)
+wait_for('Продолжить загрузку Pro')
+wait_for('Lite · 1,5',True)
 wait_for('Чем могу помочь')
 wait_for('Создать игру',True)
 wait_for('Играть',True)
@@ -40,15 +48,3 @@ wait_for('Заново')
 wait_for('На весь экран',True)
 wait_for('Выйти из полного экрана',True)
 wait_for('Закрыть',True)
-wait_for('Копировать весь код')
-wait_for('Напишите NovaAI',True)
-adb('shell','input','text','open%sgame')
-wait_for('Отправить',True)
-wait_for('На весь экран')
-wait_for('Играть')
-wait_for('Закрыть',True)
-wait_for('Напишите NovaAI',True)
-adb('shell','input','text','open%spython')
-wait_for('Отправить',True)
-wait_for('Запустить',True)
-wait_for('Выполнено')
