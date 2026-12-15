@@ -52,7 +52,7 @@ for y,row in enumerate(held_out):
     for s in row.split('|'):
         pred=run(tokens(s));correct+=pred==y
         if pred!=y:print('miss:',s, pred, 'expected',y)
-print('Held-out accuracy:',correct,'/ 30')
+print('Regression cases:',correct,'/ 30')
 assert correct>=28
 # Fixed precision plain text for the offline Android runtime.
 with Path('runtime/tasks.tsv').open('w') as f:

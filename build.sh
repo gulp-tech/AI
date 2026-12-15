@@ -5,6 +5,8 @@ keytool -genkeypair -storetype PKCS12 -alias preview -keyalg RSA -keystore previ
 source player/build.sh
 mkdir classes dex
 python3 train.py
+python3 router_probe.py
+if test -d .git; then git diff --exit-code -- runtime/tasks.tsv; fi
 bash runtime.sh
 javac --release 8 -d tests ProModel.java ProTest.java TaskRouter.java Rules.java RulesTest.java IntentWeights.java
 java -ea -cp tests tech.gulp.coder.RulesTest
