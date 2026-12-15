@@ -114,7 +114,7 @@ public class Main extends Activity {
         send=icon("send","Отправить",()->{if(busy)stopped=true;else ask();});send.setColorFilter(0xffffffff);GradientDrawable accent=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff719aff,0xff5942cd});accent.setCornerRadius(dp(23));send.setBackground(accent);
         line.addView(send,dp(46),dp(46));
         openChat(store.getString("current","chat:"+UUID.randomUUID()));
-        reveal(root);root.post(this::batteryIntro);
+        reveal(root);root.post(this::batteryIntro);Updates.check(this,false);
     }
     final Map<String,TextView> live=new HashMap<>();
     final Map<String,TextView> phases=new HashMap<>();
@@ -183,7 +183,7 @@ public class Main extends Activity {
         store.edit().putBoolean("batteryIntro",true).apply();
         android.os.PowerManager power=getSystemService(android.os.PowerManager.class);
         if(power.isIgnoringBatteryOptimizations(getPackageName())){notifications();return;}
-        new AlertDialog.Builder(this).setTitle("Работать в фоне?")
+        new Sheet.Builder(this).setTitle("Работать в фоне?")
             .setMessage("Чтобы ответы и загрузка Pro продолжались при заблокированном экране, разрешите NovaAI работу без ограничений батареи. На POCO: Батарея → NovaAI → Без ограничений. Это может увеличить расход заряда. Настройка необязательна.")
             .setPositiveButton("Настройки",(d,w)->{
                 try{startActivityForResult(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),8);}
@@ -230,7 +230,7 @@ public class Main extends Activity {
         form.addView(action("Получить ключ на OpenRouter ↗",()->{
             try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://openrouter.ai/keys")));}catch(ActivityNotFoundException e){notice("Откройте openrouter.ai/keys");}
         }));
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(checking?"Проверить ответ":"Облачный запрос").setView(scroll)
+        Sheet dialog=new Sheet.Builder(this).setTitle(checking?"Проверить ответ":"Облачный запрос").setView(scroll)
             .setNegativeButton("Назад",null).setPositiveButton("Отправить",null)
             .setNeutralButton("Забыть ключ",(d,w)->{Cloud.sessionKey="";notice("Ключ удалён из памяти приложения");}).create();
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
@@ -253,18 +253,19 @@ public class Main extends Activity {
         ActivityManager.MemoryInfo info=new ActivityManager.MemoryInfo();
         getSystemService(ActivityManager.class).getMemoryInfo(info);
         String memory=String.format(Locale.ROOT,"ОЗУ: %.1f ГБ · свободно %.1f ГБ",info.totalMem/1e9,info.availMem/1e9);
-        String[] items={installed?"Pro · 7,62 млрд":partial?"Продолжить загрузку Pro":"Скачать Pro · 4,68 ГБ", "Lite · 1,5 млрд",installed?"Удалить веса Pro":"Выбрать файл Pro (.gguf)","Облачный запрос · OpenRouter"};
-        new AlertDialog.Builder(this).setTitle("Режим NovaAI").setItems(items,(d,i)->{
+        String[] items={installed?"Pro · 7,62 млрд":partial?"Продолжить загрузку Pro":"Скачать Pro · 4,68 ГБ", "Lite · 1,5 млрд",installed?"Удалить веса Pro":"Выбрать файл Pro (.gguf)","Облачный запрос · OpenRouter","Обновления NovaAI"};
+        new Sheet.Builder(this).setTitle("Режим NovaAI").setItems(items,(d,i)->{
+            if(i==4){Updates.menu(this);return;}
             if(i==3){cloud(null);return;}
             if(i==1){selectMode(false);status.setText("");if(needsImport())chooseModel();return;}
             if(i==0&&installed){selectMode(true);status.setText("Pro · 7 615 616 512 параметров");return;}
             if(i==2&&installed){
                 if(!NovaService.jobs.isEmpty()){notice("Дождитесь окончания задач");return;}
-                new AlertDialog.Builder(this).setTitle("Удалить 4,68 ГБ весов Pro?").setNegativeButton("Отмена",null)
+                new Sheet.Builder(this).setTitle("Удалить 4,68 ГБ весов Pro?").setNegativeButton("Отмена",null)
                     .setPositiveButton("Удалить",(a,b)->{if(proFile().delete()){selectMode(false);status.setText("");}}).show();return;
             }
             if(i==2){startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),4);return;}
-            new AlertDialog.Builder(this).setTitle("NovaAI Pro · 7,62 млрд")
+            new Sheet.Builder(this).setTitle("NovaAI Pro · 7,62 млрд")
                 .setMessage(memory+"\n\nРекомендуется от 10–12 ГБ ОЗУ. На слабых устройствах используйте Lite.\n\nЗагрузка до 4,68 ГБ с Hugging Face. Нужны Wi-Fi и около 5 ГБ свободного места. Загрузка продолжится в фоне. После проверки модель работает локально.")
                 .setPositiveButton("Загрузить",(a,b)->installModel(null,false)).setNegativeButton("Отмена",null).show();
         }).setNegativeButton("Закрыть",null).show();
@@ -285,10 +286,10 @@ public class Main extends Activity {
     void chooseModel(){
         if(NovaService.jobs.containsKey(NovaService.DOWNLOAD)){notice("Дождитесь завершения загрузки");return;}
         boolean resume=new File(getFilesDir(),"nova-v1.gguf.part").length()>0;
-        new AlertDialog.Builder(this).setTitle("Установка Lite")
+        new Sheet.Builder(this).setTitle("Установка Lite")
             .setMessage("Скачайте модель напрямую с Hugging Face. Большой APK не нужен. До 1,12 ГБ трафика, рекомендуется Wi-Fi. После проверки SHA-256 модель работает без сети.")
             .setPositiveButton(resume?"Продолжить":"Скачать Lite",(d,w)->installModel(null,true))
-            .setNeutralButton("Из файла",(d,w)->new AlertDialog.Builder(this).setTitle("Источник Lite")
+            .setNeutralButton("Из файла",(d,w)->new Sheet.Builder(this).setTitle("Источник Lite")
                 .setItems(new String[]{"Файл модели .gguf","Исправный полный APK"},(a,i)->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),i==0?5:3)).show())
             .setNegativeButton("Позже",null).show();
@@ -346,7 +347,7 @@ public class Main extends Activity {
             LinearLayout row=box(true);if(id.equals(current))shape(row,PANEL,14);
             TextView t=action((NovaService.pending(id)?"●  ":"")+store.getString("title"+id,"Диалог"),()->{d.dismiss();openChat(id);});
             t.setGravity(Gravity.START);t.setMaxLines(2);t.setTextColor(WHITE);row.addView(t,flex());
-            row.addView(action("×",()->new AlertDialog.Builder(this).setTitle("Удалить этот чат?")
+            row.addView(action("×",()->new Sheet.Builder(this).setTitle("Удалить этот чат?")
                 .setNegativeButton("Отмена",null).setPositiveButton("Удалить",(a,b)->{
                     if(NovaService.pending(id)){notice("Сначала остановите задачи этого чата");return;}
                     store.edit().remove("draft:"+id).remove(id).remove("title"+id).remove("time"+id).apply();items.removeView(row);
@@ -621,7 +622,7 @@ public class Main extends Activity {
             LinearLayout row=box(true);surface(row,18);pad(row,12,10);
             ImageView badge=new ImageView(this);badge.setImageBitmap(DeviceBuild.icon(name,DeviceBuild.COLORS[color]));row.addView(badge,dp(44),dp(44));
             TextView link=action(name,()->{d.dismiss();editor(name,store.getString(k,""),color);});link.setGravity(Gravity.START);link.setTextColor(WHITE);row.addView(link,flex());
-            row.addView(icon("close","Удалить проект",()->new AlertDialog.Builder(this).setTitle("Удалить исходник «"+name+"»?").setNegativeButton("Отмена",null).setPositiveButton("Удалить",(a,b)->{
+            row.addView(icon("close","Удалить проект",()->new Sheet.Builder(this).setTitle("Удалить исходник «"+name+"»?").setNegativeButton("Отмена",null).setPositiveButton("Удалить",(a,b)->{
                 store.edit().remove(k).remove("color:"+k).remove("modified:"+k).apply();cards.removeView(row);
             }).show()));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(10);cards.addView(row,lp);
@@ -684,7 +685,7 @@ public class Main extends Activity {
         EditText command=new EditText(this),reply=new EditText(this);
         command.setHint("Команда без /, например hello");command.setSingleLine();reply.setHint("Ответ игроку");
         form.addView(command);form.addView(reply);
-        new AlertDialog.Builder(this).setTitle("Paper / Spigot · JAR").setMessage("Плагин с одной командой и текстовым ответом. Используйте латинские буквы, цифры и подчёркивание.")
+        new Sheet.Builder(this).setTitle("Paper / Spigot · JAR").setMessage("Плагин с одной командой и текстовым ответом. Используйте латинские буквы, цифры и подчёркивание.")
             .setView(form).setNegativeButton("Отмена",null).setPositiveButton("Собрать JAR",(d,w)->{
                 String name=command.getText().toString().trim().toLowerCase(Locale.ROOT);
                 try(InputStream in=getAssets().open("template.bin")){
@@ -782,7 +783,7 @@ public class Main extends Activity {
     void search(boolean sendNow){
         if(busy)return;
         EditText term=new EditText(this);term.setHint("Запрос без личных данных");term.setText(input.getText());term.setMaxLines(3);
-        new AlertDialog.Builder(this).setTitle("Поиск для одного ответа")
+        new Sheet.Builder(this).setTitle("Поиск для одного ответа")
             .setMessage("Только текст ниже будет отправлен в Bing, а при отсутствии результатов — в Википедию и Stack Overflow. История и файлы не отправляются. До 200 символов.")
             .setView(term).setNegativeButton(sendNow?"Ответить без сети":"Выключить",(d,w)->{searchQuery=null;status.setText("");if(sendNow)ask(true);})
             .setPositiveButton("Разрешить",(d,w)->{
