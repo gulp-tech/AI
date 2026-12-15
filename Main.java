@@ -262,12 +262,12 @@ public class Main extends Activity {
             if(i==2){startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),4);return;}
             new AlertDialog.Builder(this).setTitle("NovaAI Pro · 7,62 млрд")
                 .setMessage(memory+"\n\nРекомендуется от 10–12 ГБ ОЗУ. На слабых устройствах используйте Lite.\n\nЗагрузка до 4,68 ГБ с Hugging Face. Нужны Wi-Fi и около 5 ГБ свободного места. Загрузка продолжится в фоне. После проверки модель работает локально.")
-                .setPositiveButton("Загрузить",(a,b)->installPro(null)).setNegativeButton("Отмена",null).show();
+                .setPositiveButton("Загрузить",(a,b)->installModel(null,false)).setNegativeButton("Отмена",null).show();
         }).setNegativeButton("Закрыть",null).show();
     }
-    void installPro(Uri uri){
-        if(NovaService.jobs.containsKey(NovaService.DOWNLOAD)){notice("Pro уже загружается");return;}
-        Intent task=new Intent();
+    void installModel(Uri uri,boolean lite){
+        if(NovaService.jobs.containsKey(NovaService.DOWNLOAD)){notice("Модель уже загружается");return;}
+        Intent task=new Intent().putExtra("lite",lite);
         if(uri!=null)task.setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try{NovaService.submit(this,task,NovaService.DOWNLOAD,null);status.removeCallbacks(tick);tick.run();}
         catch(RuntimeException e){notice("Не удалось начать загрузку");}
@@ -279,10 +279,14 @@ public class Main extends Activity {
         catch(IOException e){return true;}
     }
     void chooseModel(){
-        new AlertDialog.Builder(this).setTitle("Модель из загрузок")
-            .setMessage("Выберите в Загрузках большой файл NovaAI (1).apk или NovaAI.apk (1,12 ГБ). Устанавливать его не нужно. Приложение скопирует и проверит только модель. Дождитесь сообщения о готовности.")
-            .setPositiveButton("Выбрать APK",(d,w)->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),3))
+        if(NovaService.jobs.containsKey(NovaService.DOWNLOAD)){notice("Дождитесь завершения загрузки");return;}
+        boolean resume=new File(getFilesDir(),"nova-v1.gguf.part").length()>0;
+        new AlertDialog.Builder(this).setTitle("Установка Lite")
+            .setMessage("Скачайте модель напрямую с Hugging Face. Большой APK не нужен. До 1,12 ГБ трафика, рекомендуется Wi-Fi. После проверки SHA-256 модель работает без сети.")
+            .setPositiveButton(resume?"Продолжить":"Скачать Lite",(d,w)->installModel(null,true))
+            .setNeutralButton("Из файла",(d,w)->new AlertDialog.Builder(this).setTitle("Источник Lite")
+                .setItems(new String[]{"Файл модели .gguf","Исправный полный APK"},(a,i)->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),i==0?5:3)).show())
             .setNegativeButton("Позже",null).show();
     }
     void importModel(Uri uri){
@@ -297,6 +301,7 @@ public class Main extends Activity {
                 });
                 result="Модель проверена · можно писать";
             }catch(CancellationException e){result="Импорт остановлен";}
+            catch(java.util.zip.ZipException e){result="Ошибка целостности APK. Выберите «Скачать Lite» вместо импорта.";}
             catch(Exception e){result="Ошибка импорта: "+e.getMessage();}
             String message=result;
             runOnUiThread(()->{lock(false);status.setText(message);if(!isDestroyed()&&needsImport())chooseModel();});
@@ -574,7 +579,8 @@ public class Main extends Activity {
     void lock(boolean value){busy=value;attach.setEnabled(!value);send.setImageResource(getResources().getIdentifier(value?"stop":"send","drawable",getPackageName()));send.setContentDescription(value?"Остановить":"Отправить");}
     protected void onActivityResult(int id,int result,Intent data){
         super.onActivityResult(id,result,data);if(id==8){notifications();return;}if(result!=RESULT_OK||data==null)return;
-        if(id==4){if(data.getData()!=null)installPro(data.getData());return;}
+        if(id==5){if(data.getData()!=null)installModel(data.getData(),true);return;}
+        if(id==4){if(data.getData()!=null)installModel(data.getData(),false);return;}
         if(id==3){if(data.getData()!=null)importModel(data.getData());return;}
         if(id==2){
             byte[] src=export;if(src==null)return;

@@ -24,10 +24,10 @@ jobs:
           key: engine-${{ hashFiles('native.sh') }}
       - name: Build small APK
         run: |
-          sed -i s@tech.gulp.nova.aurora@tech.gulp.nova.aurorafix@g AndroidManifest.xml
-          sed -i 's/versionCode="11"/versionCode="12"/; s/versionName="1.0"/versionName="1.0.1"/' AndroidManifest.xml
+          sed -i s@tech.gulp.nova.aurora@tech.gulp.nova.auroralite@g AndroidManifest.xml
+          sed -i 's/versionCode="11"/versionCode="13"/; s/versionName="1.0"/versionName="1.0.2"/' AndroidManifest.xml
           LITE=1 bash build.sh
-          mv NovaAI.apk NovaAI-Fix.apk
+          mv NovaAI.apk NovaAI-LiteFix.apk
       - name: Verify extraction from published 1.0
         env:
           GH_TOKEN: ${{ github.token }}
@@ -35,7 +35,11 @@ jobs:
           gh release download nova-49556583943 -p NovaAI.apk
           javac --release 8 -d tests ModelImport.java ImportTest.java
           java -ea -cp tests tech.gulp.coder.ImportTest NovaAI.apk
+      - name: Verify direct download with the application loader
+        run: |
+          javac --release 8 -d tests ProModel.java LiteTest.java
+          java -ea -cp tests tech.gulp.coder.LiteTest
       - name: Publish recovery
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "fix-$GITHUB_RUN_ID" NovaAI-Fix.apk --target "$GITHUB_SHA" --prerelease --title 'NovaAI 1.0.1 · Compact 64-bit' --notes 'Choose Pro for automatic 4.68 GB download, or Lite to import the previous full APK.'
+        run: gh release create "fix-$GITHUB_RUN_ID" NovaAI-LiteFix.apk --target "$GITHUB_SHA" --prerelease --title 'NovaAI 1.0.2 · Compact 64-bit' --notes 'Choose Pro for automatic 4.68 GB download, or direct Lite download (1.12 GB), no previous APK needed.'

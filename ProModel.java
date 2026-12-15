@@ -12,13 +12,17 @@ final class ProModel {
     static final long SIZE=4683074336L;
     static final String SHA="1664fccab734674a50763490a8c6931b70e3f2f8ec10031b54806d30e5f956b6";
     static final String URL_STR="https://huggingface.co/bartowski/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/1f629da0c8bed16b9e50cee91c70693650e66c35/Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf";
+    static final long LITE_SIZE=1117320768L;
+    static final String LITE_SHA="cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046";
+    static final String LITE_URL="https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/f86cb2c1fa58255f8052cc32aeede1b7482d4361/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf";
     final File part,model;
+    final String label;
     final long size;
     final String hash;
     final BooleanSupplier stopped;
     final Consumer<String> report;
     ProModel(File file,long size,String hash,BooleanSupplier stopped,Consumer<String> report){
-        this.model=file;this.part=new File(file.getPath()+".part");this.size=size;this.hash=hash;
+        label=LITE_SHA.equals(hash)?"Lite":"Pro";this.model=file;this.part=new File(file.getPath()+".part");this.size=size;this.hash=hash;
         this.stopped=stopped;this.report=report;
     }
     void check(){if(stopped.getAsBoolean())throw new CancellationException();}
@@ -31,13 +35,13 @@ final class ProModel {
             long percent=offset*100/size;
             if(percent!=last){last=percent;report.accept(label+" · "+percent+"%");}
         }
-        if(offset!=size)throw new EOFException("Передача прервана. Нажмите Pro для продолжения");
+        if(offset!=size)throw new EOFException("Передача прервана. Повторите загрузку для продолжения");
     }
     void copy(InputStream input,long offset)throws IOException{
         if(offset!=0&&offset!=part.length())throw new IOException("Неверная позиция загрузки");
         if(part.getParentFile().getUsableSpace()+part.length()<size+268435456L)throw new IOException("Недостаточно места для модели");
         try(OutputStream out=new FileOutputStream(part,offset>0)){
-            transfer(input,offset,out,"Загрузка Pro");
+            transfer(input,offset,out,"Загрузка "+label);
         }
     }
     // Digest bytes as they arrive. Only a resumed prefix requires a disk read.
@@ -54,7 +58,7 @@ final class ProModel {
             }
         }
         try(OutputStream out=new DigestOutputStream(new BufferedOutputStream(new FileOutputStream(part,offset>0),524288),digest)){
-            transfer(input,offset,out,"Загрузка Pro");
+            transfer(input,offset,out,"Загрузка "+label);
         }
         publish(digest);
     }
@@ -65,7 +69,7 @@ final class ProModel {
             transfer(in,0,new OutputStream(){
                 public void write(int b){digest.update((byte)b);}
                 public void write(byte[] bytes,int start,int count){digest.update(bytes,start,count);}
-            },"Проверка Pro");
+            },"Проверка "+label);
         }
         publish(digest);
     }
@@ -87,7 +91,7 @@ final class ProModel {
     }
     void downloadOnce()throws IOException{
         long offset=part.length();if(offset==size){verify();return;}
-        URL url=new URL(URL_STR);
+        URL url=new URL(LITE_SHA.equals(hash)?LITE_URL:URL_STR);
         for(int hops=0;hops<8;hops++){
             check();
             if(!url.getProtocol().equals("https"))throw new IOException("Небезопасное перенаправление");

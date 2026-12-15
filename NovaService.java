@@ -91,7 +91,7 @@ public final class NovaService extends Service {
             return START_NOT_STICKY;
         }
         update();wake.acquire(6*60*60*1000L);
-        if(DOWNLOAD.equals(j.id))downloads.execute(()->download(j,intent.getData()));
+        if(DOWNLOAD.equals(j.id))downloads.execute(()->download(j,intent.getData(),intent.getBooleanExtra("lite",false)));
         else generation.execute(()->generate(j,intent));
         return START_NOT_STICKY;
     }
@@ -102,9 +102,10 @@ public final class NovaService extends Service {
         }else update();
         if(screen!=null)screen.completed(j,result,html);
     }
-    void download(Job j,Uri uri){
-        j.started=SystemClock.elapsedRealtime();j.phase="Подготовка Pro…";
-        ProModel model=new ProModel(new File(getFilesDir(),"coder-pro.gguf"),ProModel.SIZE,ProModel.SHA,()->j.cancelled,
+    void download(Job j,Uri uri,boolean lite){
+        String name=lite?"Lite":"Pro";
+        j.started=SystemClock.elapsedRealtime();j.phase="Подготовка "+name+"…";
+        ProModel model=new ProModel(new File(getFilesDir(),lite?"nova-v1.gguf":"coder-pro.gguf"),lite?ProModel.LITE_SIZE:ProModel.SIZE,lite?ProModel.LITE_SHA:ProModel.SHA,()->j.cancelled,
             s->{j.phase=s;ui.post(this::update);});
         String result;
         try{
@@ -113,7 +114,7 @@ public final class NovaService extends Service {
                 if(in==null)throw new IOException("Нет доступа к файлу");model.install(in,0);
             }
             store.edit().putBoolean("pro",true).apply();result="Pro готова · 7,62 млрд параметров";
-        }catch(Exception e){result=j.cancelled?"Пауза · продолжите в меню модели":"Pro: "+e.getMessage();}
+        }catch(Exception e){result=j.cancelled?"Пауза · продолжите в меню модели":name+": "+e.getMessage();}
         String message=result;ui.post(()->finish(j,message,null));
     }
     void generate(Job clock,Intent intent){
