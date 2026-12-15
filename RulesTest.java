@@ -1,6 +1,12 @@
 package tech.gulp.coder;
 public class RulesTest {
-    public static void main(String[] args){
+    public static void main(String[] args)throws Exception{
+        TaskRouter router=new TaskRouter(new java.io.FileInputStream("runtime/tasks.tsv"));
+        assert router.classify("привет")==0;
+        assert router.classify("почини этот сайт")==1;
+        assert router.classify("сделай игру про танки")==2;
+        assert router.classify("плагин для paper 1.21")==3;
+        assert router.classify("напиши код калькулятора")==4;
         assert Rules.duration(70).equals("< 0,1 с");
         assert Rules.duration(1530).equals("1,5 с");
         assert Rules.duration(65000).equals("1 мин 5 с");
