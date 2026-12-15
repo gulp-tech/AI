@@ -1,0 +1,44 @@
+name: Model verification
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - <<'PY'
+          import json,subprocess
+          name='bartowski/Qwen2.5-Coder-7B-Instruct-GGUF'
+          data=json.loads(subprocess.check_output(['curl','--retry','3','-fsSL','https://huggingface.co/api/models/'+name+'?blobs=true']))
+          f,=[x for x in data['siblings'] if x['rfilename'].endswith('Q4_K_M.gguf')]
+          url='https://huggingface.co/'+name+'/resolve/'+data['sha']+'/'+f['rfilename']
+          print('::notice::',url,f['lfs'],str(data.get('gguf'))[:200],flush=True)
+          subprocess.run(['curl','-fsSL','--retry','3',url,'-o','weights.gguf'],check=True)
+          open('hash','w').write(f['lfs']['sha256']+'  weights.gguf\n')
+          PY
+          sha256sum -c hash
+          python3 - <<'PY'
+          import struct,math
+          f=open('weights.gguf','rb')
+          def read(fmt):return struct.unpack('<'+fmt,f.read(struct.calcsize('<'+fmt)))[0]
+          def string():return f.read(read('Q'))
+          def skip(t):
+              if t==8:string()
+              elif t==9:
+                  element=read('I')
+                  for _ in range(read('Q')):skip(element)
+              else:read('BbHhIif?xxQqd'[t])
+          assert f.read(4)==b'GGUF' and read('I')==3
+          tensors,metadata=read('Q'),read('Q')
+          for _ in range(metadata):string();skip(read('I'))
+          total=0
+          for _ in range(tensors):
+              string();total+=math.prod(read('Q') for _ in range(read('I')));read('I');read('Q')
+          print('::notice::Parameter count',total)
+          assert total>7500000000
+          PY
