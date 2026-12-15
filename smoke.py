@@ -45,6 +45,8 @@ subprocess.check_call([ffmpeg,'-loglevel','error','-f','lavfi','-i','testsrc2=si
 adb('push','test.mp4','/sdcard/Download/test.mp4')
 adb('shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file:///sdcard/Download/test.mp4')
 wait_for('Открыть видео',True)
+wait_for("Show roots",True,None)
+wait_for("Downloads",True,None)
 wait_for('test',True,None)
 wait_for('кадров проверено: 16')
 wait_for('Конец, секунд',True)
