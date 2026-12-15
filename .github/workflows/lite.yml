@@ -1,0 +1,13 @@
+name: Lite file metadata
+on:
+  push:
+    paths: ['.github/workflows/lite.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -fsSL --retry 3 'https://huggingface.co/api/models/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF?blobs=true' > info.json
+          echo "::notice::$(jq -c '.siblings[] | select(.rfilename|endswith("q4_k_m.gguf"))' info.json)"
