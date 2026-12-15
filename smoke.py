@@ -8,7 +8,7 @@ def fail(msg):
     print('::error::'+msg[:1500].replace('\n',' '),flush=True)
     raise SystemExit(1)
 
-def wait_for(label,tap=False,package='tech.gulp.nova.artcompact'):
+def wait_for(label,tap=False,package='tech.gulp.nova.cutcompact'):
     labels=[]
     for _ in range(7):
         time.sleep(1)
@@ -31,12 +31,32 @@ def wait_for(label,tap=False,package='tech.gulp.nova.artcompact'):
 
 try:
     adb('install','-g','NovaAI-Studio.apk')
-    adb('shell','am','start','-W','-n','tech.gulp.nova.artcompact/tech.gulp.coder.Main')
+    adb('shell','am','start','-W','-n','tech.gulp.nova.cutcompact/tech.gulp.coder.Main')
 except subprocess.CalledProcessError as e:fail(e.output)
 wait_for('Позже',True)
 wait_for('Закрыть',True)
 wait_for('Что создадим')
 wait_for('Мои приложения',True)
+wait_for("Видеомонтаж",True)
+import imageio_ffmpeg
+ffmpeg=imageio_ffmpeg.get_ffmpeg_exe()
+subprocess.check_call([ffmpeg,'-loglevel','error','-f','lavfi','-i','testsrc2=size=320x240:rate=25','-f','lavfi','-i','sine=frequency=1000','-t','4','-c:v','libx264','-bf','0','-g','25','-c:a','aac','test.mp4'])
+adb('push','test.mp4','/sdcard/Download/test.mp4')
+adb('shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file:///sdcard/Download/test.mp4')
+wait_for('Открыть видео',True)
+wait_for('test.mp4',True,None)
+wait_for('кадров проверено: 16')
+wait_for('Конец, секунд',True)
+adb('shell','input','text','2')
+adb('shell','input','keyevent','4')
+wait_for('Убрать звук',True)
+wait_for('Экспорт MP4',True)
+wait_for('Save',True,None)
+wait_for('Готово · начало')
+adb('pull','/sdcard/Download/Nova-clip.mp4','clip.mp4')
+metadata=subprocess.run([ffmpeg,'-i','clip.mp4','-f','null','-'],capture_output=True,text=True,check=True).stderr
+assert 'Duration: 00:00:02.' in metadata and 'Audio:' not in metadata and 'Video: h264' in metadata,metadata
+wait_for('Закрыть',True)
 wait_for("Фото и текстуры",True)
 wait_for("Камень",True)
 wait_for("32 × 32")
