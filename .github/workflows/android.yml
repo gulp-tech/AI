@@ -36,7 +36,12 @@ jobs:
         run: |
           unzip -p NovaAI.apk assets/model.gguf | sha256sum | grep "$(sed -n 2p assets/source.txt)"
           unzip -t NovaAI.apk
+      - name: Verify native libraries
+        run: |
+          unzip -t NovaAI.apk lib/arm64-v8a/libcoder.so lib/x86_64/libcoder.so
+          echo "
+          Pro: select Download Pro in the app. 7,615,616,512 parameters, 4.68 GB. Lite included." >> assets/source.txt
       - name: Publish preview
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "nova-$GITHUB_RUN_ID" NovaAI.apk --target "$GITHUB_SHA" --prerelease --title 'NovaAI 0.7 · Android ARM64' --notes-file assets/source.txt
+        run: gh release create "nova-$GITHUB_RUN_ID" NovaAI.apk --target "$GITHUB_SHA" --prerelease --title 'NovaAI 0.8 · Android 64-bit' --notes-file assets/source.txt

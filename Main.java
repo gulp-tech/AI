@@ -75,7 +75,7 @@ public class Main extends Activity {
         setContentView(root);
         LinearLayout bar=box(true);root.addView(bar,-1,-2);
         bar.addView(icon("history","История чатов",this::chats));
-        TextView logo=label("NovaAI",20,WHITE);logo.setGravity(Gravity.CENTER_VERTICAL);logo.setTypeface(Typeface.DEFAULT_BOLD);pad(logo,8,0);
+        logo=label("NovaAI",17,WHITE);logo.setSingleLine();selectMode(store.getBoolean("pro",false));logo.setOnClickListener(v->modelMenu());logo.setGravity(Gravity.CENTER_VERTICAL);logo.setTypeface(Typeface.DEFAULT_BOLD);pad(logo,8,0);
         bar.addView(logo,flex());
         ImageButton theme=icon(light?"moon":"sun","Сменить тему",()->{
             if(busy||!attachments.isEmpty()){notice("Завершите ответ и отправьте вложения перед сменой темы");return;}
@@ -108,8 +108,70 @@ public class Main extends Activity {
         openChat(store.getString("current","chat:"+UUID.randomUUID()));
         input.setText(store.getString("draft",""));store.edit().remove("draft").apply();
         reveal(root);
+        if(!store.getBoolean("modelIntro",false)){
+            store.edit().putBoolean("modelIntro",true).apply();
+            root.post(this::modelMenu);
+        }
     }
-    File modelFile(){return new File(getFilesDir(),"nova-v1.gguf");}
+    TextView logo;
+    volatile boolean pro;
+
+    File proFile(){return new File(getFilesDir(),"coder-pro.gguf");}
+    void selectMode(boolean usePro){
+        pro=usePro&&proFile().length()==ProModel.SIZE;
+        store.edit().putBoolean("pro",pro).apply();
+        logo.setText(pro?"NovaAI Pro ▾":"NovaAI Lite ▾");
+        logo.setContentDescription(pro?"NovaAI Pro 7,62 млрд":"NovaAI Lite 1,5 млрд");
+    }
+    void modelMenu(){
+        if(busy){notice("Сначала остановите текущую задачу");return;}
+        boolean installed=proFile().length()==ProModel.SIZE;
+        boolean partial=new File(proFile().getPath()+".part").length()>0;
+        ActivityManager.MemoryInfo info=new ActivityManager.MemoryInfo();
+        getSystemService(ActivityManager.class).getMemoryInfo(info);
+        String memory=String.format(Locale.ROOT,"ОЗУ: %.1f ГБ · свободно %.1f ГБ",info.totalMem/1e9,info.availMem/1e9);
+        String[] items={installed?"Pro · 7,62 млрд":partial?"Продолжить загрузку Pro":"Скачать Pro · 4,68 ГБ", "Lite · 1,5 млрд",installed?"Удалить веса Pro":"Выбрать файл Pro (.gguf)"};
+        new AlertDialog.Builder(this).setTitle("Модель на устройстве").setItems(items,(d,i)->{
+            if(i==1){selectMode(false);status.setText("");return;}
+            if(i==0&&installed){selectMode(true);status.setText("Pro · 7 615 616 512 параметров");return;}
+            if(i==2&&installed){
+                new AlertDialog.Builder(this).setTitle("Удалить 4,68 ГБ весов Pro?").setNegativeButton("Отмена",null)
+                    .setPositiveButton("Удалить",(a,b)->{if(proFile().delete()){selectMode(false);status.setText("");}}).show();return;
+            }
+            if(i==2){startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),4);return;}
+            new AlertDialog.Builder(this).setTitle("NovaAI Pro · 7,62 млрд")
+                .setMessage(memory+"\n\nРекомендуется от 10–12 ГБ ОЗУ. На слабых устройствах используйте Lite.\n\nЗагрузка до 4,68 ГБ с Hugging Face. Нужны Wi-Fi и около 5 ГБ свободного места. Оставьте приложение открытым. После проверки модель работает локально.")
+                .setPositiveButton("Загрузить",(a,b)->installPro(null)).setNegativeButton("Отмена",null).show();
+        }).setNegativeButton("Закрыть",null).show();
+    }
+    void installPro(Uri uri){
+        if(busy)return;
+        lock(true);stopped=false;status.setText("Подготовка Pro…");
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        worker.execute(()->{
+            ProModel loader=new ProModel(proFile(),ProModel.SIZE,ProModel.SHA,()->stopped,
+                s->runOnUiThread(()->status.setText(s)));
+            String result;
+            try{
+                if(uri==null)loader.download();
+                else{
+                    try(InputStream in=getContentResolver().openInputStream(uri)){
+                        if(in==null)throw new IOException("Нет доступа к файлу");loader.copy(in,0);
+                    }
+                    loader.verify();
+                }
+                result="Pro готова · 7 615 616 512 параметров";
+            }catch(CancellationException e){result="Пауза · нажмите NovaAI для продолжения";}
+            catch(Exception e){result="Pro: "+e.getMessage();}
+            String message=result;
+            runOnUiThread(()->{
+                lock(false);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                if(proFile().length()==ProModel.SIZE)selectMode(true);
+                status.setText(message);
+            });
+        });
+    }
+    File modelFile(){return pro?proFile():new File(getFilesDir(),"nova-v1.gguf");}
     boolean needsImport(){
         if(modelFile().exists())return false;
         try(android.content.res.AssetFileDescriptor fd=getAssets().openFd("model.gguf")){return false;}
@@ -180,7 +242,7 @@ public class Main extends Activity {
                     if(id.equals(current))newChat();
                 }).show()));items.addView(row);
         }
-        panel.addView(label("NovaAI 0.7",13,MUTED));
+        panel.addView(label("NovaAI 0.8",13,MUTED));
         d.setContentView(panel);d.show();
     }
     void persist(){
@@ -472,6 +534,7 @@ public class Main extends Activity {
     void lock(boolean value){busy=value;attach.setEnabled(!value);send.setImageResource(getResources().getIdentifier(value?"stop":"send","drawable",getPackageName()));send.setContentDescription(value?"Остановить":"Отправить");}
     protected void onActivityResult(int id,int result,Intent data){
         super.onActivityResult(id,result,data);if(result!=RESULT_OK||data==null)return;
+        if(id==4){if(data.getData()!=null)installPro(data.getData());return;}
         if(id==3){if(data.getData()!=null)importModel(data.getData());return;}
         if(id==2){
             byte[] src=export;if(src==null)return;
@@ -583,6 +646,7 @@ public class Main extends Activity {
     }
     void infer(String prompt,StringBuilder answer,TextView live,ResponseClock clock)throws Exception{
         File model=modelFile();
+        if(pro&&model.length()!=ProModel.SIZE)throw new IOException("Откройте выбор модели и загрузите Pro");
         if(!model.exists()){
             clock.phase="Подготавливаю встроенную модель";
             File temp=new File(getFilesDir(),"weights.tmp");
@@ -605,7 +669,7 @@ public class Main extends Activity {
                 clock.token();answer.append(buf,0,n);long now=android.os.SystemClock.elapsedRealtime();
                 if(now-last>250){last=now;String partial=answer.toString();runOnUiThread(()->{live.setText(partial);bottom();});}
             }
-            if(proc.waitFor()!=0||answer.toString().trim().isEmpty())throw new IOException("Нет ответа. Сократите запрос или освободите ОЗУ");
+            if(proc.waitFor()!=0||answer.toString().trim().isEmpty())throw new IOException(pro?"Недостаточно ресурсов или сбой Pro. Выберите Lite в заголовке":"Нет ответа. Сократите запрос или освободите ОЗУ");
         }finally{proc.destroy();engine=null;}
     }
     void stop(){stopped=true;Process p=engine;if(p!=null)p.destroyForcibly();}
