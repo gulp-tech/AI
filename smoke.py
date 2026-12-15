@@ -8,7 +8,7 @@ def fail(msg):
     print('::error::'+msg[:1500].replace('\n',' '),flush=True)
     raise SystemExit(1)
 
-def wait_for(label,tap=False,package='tech.gulp.nova.forgecompact'):
+def wait_for(label,tap=False,package='tech.gulp.nova.artcompact'):
     labels=[]
     for _ in range(7):
         time.sleep(1)
@@ -31,12 +31,18 @@ def wait_for(label,tap=False,package='tech.gulp.nova.forgecompact'):
 
 try:
     adb('install','-g','NovaAI-Studio.apk')
-    adb('shell','am','start','-W','-n','tech.gulp.nova.forgecompact/tech.gulp.coder.Main')
+    adb('shell','am','start','-W','-n','tech.gulp.nova.artcompact/tech.gulp.coder.Main')
 except subprocess.CalledProcessError as e:fail(e.output)
 wait_for('Позже',True)
 wait_for('Закрыть',True)
 wait_for('Что создадим')
 wait_for('Мои приложения',True)
+wait_for("Фото и текстуры",True)
+wait_for("Камень",True)
+wait_for("32 × 32")
+wait_for("64",True)
+wait_for("64 × 64")
+wait_for("Закрыть",True)
 wait_for('Пример  ·  Змейка',True)
 wait_for('Собрать APK',True)
 wait_for('Save',True,None)
