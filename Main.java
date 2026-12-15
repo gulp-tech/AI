@@ -19,7 +19,7 @@ import java.util.regex.*;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 public class Main extends Activity {
-    int BG=0xff0e1019,PANEL=0xff1c2030,LILAC=0xffb5afff,WHITE=0xfff4f5ff,MUTED=0xff9ca7c2;
+    int BG=0xff0b101b,PANEL=0xff161e30,LILAC=0xff9ebaff,WHITE=0xfff1f5ff,MUTED=0xffa2b0c9;
     boolean light,follow=true,touching;
     String current,searchQuery;
     final ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -42,6 +42,10 @@ public class Main extends Activity {
         GradientDrawable g=new GradientDrawable();
         g.setColor(color);g.setCornerRadius(dp(radius));v.setBackground(g);
     }
+    void surface(View v,int radius){
+        GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,light?new int[]{0xffffffff,0xfffafdff}:new int[]{0xff1a2439,0xff131b2b});
+        g.setCornerRadius(dp(radius));g.setStroke(dp(1),light?0xffdfe7f6:0xff28354c);v.setBackground(g);
+    }
     LinearLayout box(boolean row){
         LinearLayout b=new LinearLayout(this);
         b.setOrientation(row?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
@@ -62,7 +66,7 @@ public class Main extends Activity {
         light=store.getBoolean("light",false);
         if(light){
             setTheme(android.R.style.Theme_Material_Light_NoActionBar);
-            BG=0xfff8f9ff;PANEL=0xffebeef9;LILAC=0xff5441bc;WHITE=0xff181925;MUTED=0xff66687c;
+            BG=0xfff6f8ff;PANEL=0xffe8efff;LILAC=0xff3458b6;WHITE=0xff181925;MUTED=0xff66687c;
         }
         super.onCreate(state);
         if(light)getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
@@ -75,7 +79,7 @@ public class Main extends Activity {
         setContentView(root);
         LinearLayout bar=box(true);root.addView(bar,-1,-2);pad(bar,0,4);
         bar.addView(icon("history","История чатов",this::chats));
-        logo=label("NovaAI",17,WHITE);logo.setSingleLine();selectMode(store.getBoolean("pro",false));logo.setOnClickListener(v->modelMenu());logo.setGravity(Gravity.CENTER_VERTICAL);logo.setTypeface(Typeface.DEFAULT_BOLD);pad(logo,8,0);
+        logo=label("NovaAI",18,WHITE);logo.setSingleLine();selectMode(store.getBoolean("pro",false));logo.setOnClickListener(v->modelMenu());logo.setGravity(Gravity.CENTER);logo.setTypeface(Typeface.DEFAULT_BOLD);pad(logo,8,0);
         bar.addView(logo,flex());
         ImageButton theme=icon(light?"moon":"sun","Сменить тему",()->{
             saveDraft();store.edit().putBoolean("light",!light).apply();recreate();
@@ -96,15 +100,17 @@ public class Main extends Activity {
         LinearLayout progress=box(true);progress.addView(status,flex());
         pause=icon("stop","Приостановить загрузку",()->cancel(NovaService.DOWNLOAD));pause.setVisibility(View.GONE);progress.addView(pause);root.addView(progress,-1,-2);
         status.setOnClickListener(v->{if(!busy&&!NovaService.jobs.containsKey(NovaService.DOWNLOAD)){searchQuery=null;status.setText("");}});
-        LinearLayout composer=box(false);shape(composer,light?0xffffffff:PANEL,27);composer.setElevation(dp(4));pad(composer,7,7);root.addView(composer,-1,-2);
+        LinearLayout composer=box(false);surface(composer,25);composer.setElevation(dp(3));pad(composer,7,7);root.addView(composer,-1,-2);
         HorizontalScrollView strip=new HorizontalScrollView(this);files=box(true);strip.addView(files);composer.addView(strip);
         LinearLayout line=box(true);composer.addView(line,-1,-2);
         attach=icon("clip","Прикрепить файлы",()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
             .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true),1));
         line.addView(attach);line.addView(icon("search","Поиск в интернете",this::search));
         input=new EditText(this);input.setBackground(null);input.setHint("Спросите NovaAI…");input.setHintTextColor(MUTED);
-        input.setTextColor(WHITE);input.setTextSize(16);input.setMaxLines(6);pad(input,2,9);line.addView(input,flex());
-        send=icon("send","Отправить",()->{if(busy)stopped=true;else ask();});send.setColorFilter(0xffffffff);GradientDrawable accent=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff9370ff,0xff504cda});accent.setCornerRadius(dp(23));send.setBackground(accent);
+        input.setTextColor(WHITE);input.setTextSize(16);input.setMaxLines(6);pad(input,12,12);composer.addView(input,1,new LinearLayout.LayoutParams(-1,-2));
+        line.addView(icon("cloud","Облачный запрос",()->cloud(null)));
+        TextView mode=label("На устройстве",12,MUTED);mode.setGravity(Gravity.END);pad(mode,10,0);line.addView(mode,flex());
+        send=icon("send","Отправить",()->{if(busy)stopped=true;else ask();});send.setColorFilter(0xffffffff);GradientDrawable accent=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff719aff,0xff5942cd});accent.setCornerRadius(dp(23));send.setBackground(accent);
         line.addView(send,dp(46),dp(46));
         openChat(store.getString("current","chat:"+UUID.randomUUID()));
         reveal(root);root.post(this::batteryIntro);
@@ -203,6 +209,39 @@ public class Main extends Activity {
         logo.setText(pro?"NovaAI Pro ▾":"NovaAI Lite ▾");
         logo.setContentDescription(pro?"NovaAI Pro 7,62 млрд":"NovaAI Lite 1,5 млрд");
     }
+    void cloud(String review){
+        boolean checking=review!=null;
+        String text=checking?review:input.getText().toString().trim();
+        if(!checking&&(!attachments.isEmpty()||searchQuery!=null)){
+            notice("Для облака уберите вложения и выключите поиск. Отправляется только текст.");return;
+        }
+        ScrollView scroll=new ScrollView(this);LinearLayout form=box(false);pad(form,22,10);scroll.addView(form);
+        TextView note=label("OpenRouter и провайдер модели получат только текст ниже. История и файлы не добавляются. Возможна плата за токены. Удалите секреты перед отправкой.",14,MUTED);form.addView(note);
+        EditText prompt=new EditText(this);prompt.setHint(checking?"Текст для проверки":"Запрос в облако");prompt.setText(text);prompt.setMinLines(2);prompt.setMaxLines(5);form.addView(prompt);
+        EditText model=new EditText(this);model.setSingleLine();model.setHint("ID модели OpenRouter");model.setText(store.getString("cloudModel","openrouter/free"));form.addView(model);
+        EditText secret=new EditText(this);secret.setSingleLine();secret.setHint(Cloud.sessionKey.isEmpty()?"Ключ OpenRouter":"Ключ в памяти · введите для замены");
+        secret.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        secret.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);secret.setSaveEnabled(false);form.addView(secret);
+        form.addView(label("Ключ хранится только до завершения процесса. Для бесплатного маршрута openrouter/free тоже нужен ключ.",12,MUTED));
+        form.addView(action("Получить ключ на OpenRouter ↗",()->{
+            try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://openrouter.ai/keys")));}catch(ActivityNotFoundException e){notice("Откройте openrouter.ai/keys");}
+        }));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(checking?"Проверить ответ":"Облачный запрос").setView(scroll)
+            .setNegativeButton("Назад",null).setPositiveButton("Отправить",null)
+            .setNeutralButton("Забыть ключ",(d,w)->{Cloud.sessionKey="";notice("Ключ удалён из памяти приложения");}).create();
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            String value=prompt.getText().toString().trim(),key=secret.getText().toString().trim(),name=model.getText().toString().trim();
+            if(value.isEmpty()||value.length()>48000){prompt.setError("От 1 до 48 000 символов");return;}
+            if(!name.matches("[a-zA-Z0-9_.-]+/[a-zA-Z0-9_./:-]+")){model.setError("Нужен ID вида provider/model");return;}
+            if(key.isEmpty())key=Cloud.sessionKey;
+            if(!key.matches("[!-~]{12,512}")){secret.setError("Введите ключ OpenRouter");return;}
+            Cloud.sessionKey=key;store.edit().putString("cloudModel",name).apply();
+            String title=checking?"Проверка ответа · "+name:"Облако · "+name+"\n"+value;
+            Intent intent=new Intent().putExtra("question",checking?"Проверь ответ":value).putExtra("request",value).putExtra("cloud",name).putExtra("review",checking);
+            enqueue(intent,title,!checking);dialog.dismiss();
+        });
+    }
     void modelMenu(){
         if(busy){notice("Сначала остановите текущую задачу");return;}
         boolean installed=proFile().length()==ProModel.SIZE;
@@ -210,8 +249,9 @@ public class Main extends Activity {
         ActivityManager.MemoryInfo info=new ActivityManager.MemoryInfo();
         getSystemService(ActivityManager.class).getMemoryInfo(info);
         String memory=String.format(Locale.ROOT,"ОЗУ: %.1f ГБ · свободно %.1f ГБ",info.totalMem/1e9,info.availMem/1e9);
-        String[] items={installed?"Pro · 7,62 млрд":partial?"Продолжить загрузку Pro":"Скачать Pro · 4,68 ГБ", "Lite · 1,5 млрд",installed?"Удалить веса Pro":"Выбрать файл Pro (.gguf)"};
-        new AlertDialog.Builder(this).setTitle("Модель на устройстве").setItems(items,(d,i)->{
+        String[] items={installed?"Pro · 7,62 млрд":partial?"Продолжить загрузку Pro":"Скачать Pro · 4,68 ГБ", "Lite · 1,5 млрд",installed?"Удалить веса Pro":"Выбрать файл Pro (.gguf)","Облачный запрос · OpenRouter"};
+        new AlertDialog.Builder(this).setTitle("Режим NovaAI").setItems(items,(d,i)->{
+            if(i==3){cloud(null);return;}
             if(i==1){selectMode(false);status.setText("");return;}
             if(i==0&&installed){selectMode(true);status.setText("Pro · 7 615 616 512 параметров");return;}
             if(i==2&&installed){
@@ -303,7 +343,7 @@ public class Main extends Activity {
                     draftFiles.remove(id);if(id.equals(current)){current=null;newChat();}
                 }).show()));items.addView(row);
         }
-        panel.addView(label("NovaAI 0.9",13,MUTED));
+        panel.addView(label("NovaAI 1.0 · Aurora",13,MUTED));
         d.setContentView(panel);d.show();
     }
     void persist(){
@@ -331,6 +371,7 @@ public class Main extends Activity {
             shape(bubble,PANEL,20);pad(bubble,14,3);prose(bubble,text);
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.gravity=Gravity.END;lp.leftMargin=dp(40);lp.bottomMargin=dp(16);chat.addView(bubble,lp);reveal(bubble);return;
         }
+        TextView signature=label("✦  NovaAI",14,LILAC);signature.setTypeface(Typeface.DEFAULT_BOLD);pad(signature,1,7);bubble.addView(signature);
         String html=Rules.bundle(text);
         if(html!=null){
             // Keep the complete original output separate from the runnable bundle.
@@ -349,6 +390,9 @@ public class Main extends Activity {
             prose(bubble,text.substring(pos));
             if(index!=1||!text.startsWith("```"))bubble.addView(icon("copy","Копировать ответ",()->copy(text)));
         }
+        if(text.length()>65||text.contains("```")){
+            TextView review=action("Проверить в облаке",()->cloud(text));review.setTextSize(13);review.setTextColor(LILAC);shape(review,PANEL,20);bubble.addView(review,-2,-2);
+        }
         add(bubble);reveal(bubble);
     }
     void tools(LinearLayout bubble,String language,String src,int index,boolean artifact){
@@ -357,7 +401,7 @@ public class Main extends Activity {
         if(ext.equals("javascript"))ext="js";
         if(Rules.html(src)!=null&&ext.isEmpty())ext="html";
         String file=(artifact?"app":"nova"+index)+"."+(ext.isEmpty()?"txt":ext);
-        LinearLayout card=box(false);shape(card,PANEL,16);pad(card,10,4);bubble.addView(card,-1,-2);
+        LinearLayout card=box(false);surface(card,18);pad(card,10,4);bubble.addView(card,-1,-2);
         LinearLayout head=box(true);card.addView(head,-1,-2);
         head.addView(label(file,14,WHITE),flex());head.addView(action("Копировать",()->copy(src)));
         head.addView(icon("save","Сохранить файл",()->saveBytes(file,src.getBytes(UTF_8))));
@@ -382,7 +426,7 @@ public class Main extends Activity {
         if(ext.equals("html")){
             LinearLayout row=box(true);card.addView(row,-1,-2);
             TextView play=action("Открыть игру",()->preview(src));play.setText(src.contains("Змейка")?"Играть":"Открыть здесь");
-            shape(play,0xff6854dc,14);play.setTextColor(0xffffffff);row.addView(play,flex());
+            shape(play,0xff5367e5,14);play.setTextColor(0xffffffff);row.addView(play,flex());
             row.addView(icon("external","Открыть в браузере",()->browser(src)));pad(card,12,12);
         }
     }
@@ -498,9 +542,13 @@ public class Main extends Activity {
             }).show();
     }
     void suggestion(LinearLayout list,String category,String title,String prompt,boolean submit){
-        LinearLayout row=box(true);shape(row,light?0xffffffff:PANEL,18);pad(row,14,18);
-        TextView tag=label(category,13,LILAC);tag.setTypeface(Typeface.DEFAULT_BOLD);row.addView(tag,dp(64),-2);
-        row.addView(label(title,15,WHITE),flex());row.addView(label("↗",18,MUTED));
+        LinearLayout row=box(true);surface(row,19);pad(row,13,12);
+        String glyph=category.equals("Игры")?"game":category.equals("Код")?"brackets":"terminal";
+        int tint=category.equals("Игры")?(light?0xff7045cd:0xffbfa1ff):category.equals("Код")?(light?0xff087e75:0xff5ad9c2):LILAC;
+        ImageView tile=new ImageView(this);tile.setImageResource(getResources().getIdentifier(glyph,"drawable",getPackageName()));
+        tile.setColorFilter(tint);shape(tile,(tint&0xffffff)|0x1c000000,12);pad(tile,9,9);row.addView(tile,dp(40),dp(40));
+        TextView caption=label(title,15,WHITE);pad(caption,12,0);caption.setTypeface(Typeface.create("sans-serif-medium",0));row.addView(caption,flex());
+        ImageView arrow=new ImageView(this);arrow.setImageResource(getResources().getIdentifier("forward","drawable",getPackageName()));arrow.setColorFilter(MUTED);row.addView(arrow,dp(19),dp(19));
         row.setOnClickListener(v->{input.setText(prompt);input.setSelection(prompt.length());if(submit)ask();else input.requestFocus();});
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(9);list.addView(row,lp);
     }
@@ -508,14 +556,13 @@ public class Main extends Activity {
         live.clear();phases.clear();chat.removeAllViews();
         if(history.length()==0){
             chat.setGravity(Gravity.CENTER);
-            ImageView star=new ImageView(this);star.setImageResource(getResources().getIdentifier("spark","drawable",getPackageName()));
-            chat.addView(star,dp(66),dp(66));
-            TextView title=label("Что создадим?",29,WHITE);title.setTypeface(Typeface.DEFAULT_BOLD);pad(title,8,12);chat.addView(title);
-            TextView sub=label("Код, игры и идеи на вашем устройстве",14,MUTED);pad(sub,0,4);chat.addView(sub);
-            LinearLayout ideas=box(false);pad(ideas,8,22);chat.addView(ideas,-1,-2);
+            Aurora star=new Aurora(this,light);chat.addView(star,-1,dp(125));
+            TextView title=label("Что создадим?",31,WHITE);title.setLetterSpacing(-.035f);title.setTypeface(Typeface.DEFAULT_BOLD);pad(title,8,3);chat.addView(title);
+            TextView sub=label("Начните с идеи или прикрепите код",15,MUTED);pad(sub,0,6);chat.addView(sub);
+            LinearLayout ideas=box(false);pad(ideas,5,22);chat.addView(ideas,-1,-2);
             suggestion(ideas,"Игры","Создать игру «Змейка»","Сделай мне игру в браузере про змейку",true);
-            suggestion(ideas,"Код","Найти ошибку в коде","Помоги исправить ошибку в коде: ",false);
-            suggestion(ideas,"Python","Открыть редактор","Открой Python",true);
+            suggestion(ideas,"Код","Разобрать ошибку в коде","Помоги исправить ошибку в коде: ",false);
+            suggestion(ideas,"Python","Запустить Python","Открой Python",true);
         }else{
             for(int i=0;i<history.length();i++){
                 JSONArray m=history.optJSONArray(i);if(m.length()>6){pending(m.optString(6));continue;}timing(m.optLong(3,-1),m.optLong(4,-1),m.optInt(5,0));message(m.optBoolean(0),m.optString(1),m.optBoolean(2));
@@ -591,12 +638,15 @@ public class Main extends Activity {
             int limit=6000/attachments.size();display+="\n↳ "+file.split("\n",2)[0]+(file.length()>limit?" …":"");
             context+="\nFile: "+file.substring(0,Math.min(file.length(),limit));
         }
-        String id=UUID.randomUUID().toString();
         Intent request=new Intent().putExtra("question",q).putExtra("request",q+context).putExtra("term",searchQuery).putExtra("pro",pro);
+        enqueue(request,display,true);
+    }
+    void enqueue(Intent request,String display,boolean clear){
+        String id=UUID.randomUUID().toString();
         try{NovaService.submit(this,request,id,current);}catch(RuntimeException e){notice("Запуск в фоне недоступен");return;}
         history.put(new JSONArray().put(true).put(display));
         history.put(new JSONArray().put(false).put("").put(false).put(-1).put(-1).put(0).put(id));persist();
-        input.setText("");searchQuery=null;attachments.clear();files.removeAllViews();saveDraft();
+        if(clear){input.setText("");searchQuery=null;attachments.clear();files.removeAllViews();saveDraft();}
         follow=true;status.setText("");refresh();
     }
     protected void onDestroy(){stopped=true;worker.shutdownNow();super.onDestroy();}

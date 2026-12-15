@@ -25,6 +25,7 @@ public final class NovaService extends Service {
         volatile int task;
         volatile String phase="В очереди",partial="";
         volatile boolean cancelled;
+        volatile java.net.HttpURLConnection connection;
         Job(String id,String chat){this.id=id;this.chat=chat;}
         long elapsed(){return SystemClock.elapsedRealtime()-started;}
         void token(){if(first<0)first=elapsed();}
@@ -84,6 +85,8 @@ public final class NovaService extends Service {
         if(j==null){if(jobs.isEmpty())stopSelf(startId);return START_NOT_STICKY;}
         if("stop".equals(intent.getAction())){
             j.cancelled=true;
+            java.net.HttpURLConnection connection=j.connection;
+            if(connection!=null)new Thread(connection::disconnect).start();
             if(j==active){stopped=true;Process p=engine;if(p!=null)p.destroyForcibly();}
             return START_NOT_STICKY;
         }
@@ -116,10 +119,16 @@ public final class NovaService extends Service {
     void generate(Job clock,Intent intent){
         stopped=clock.cancelled;active=clock;clock.started=SystemClock.elapsedRealtime();clock.phase="Разбираю запрос";ui.post(this::update);
         String q=intent.getStringExtra("question"),request=intent.getStringExtra("request"),term=intent.getStringExtra("term");
-        boolean app=Rules.app(q);pro=intent.getBooleanExtra("pro",false);
+        String cloud=intent.getStringExtra("cloud");
+        boolean app=cloud==null&&Rules.app(q);pro=intent.getBooleanExtra("pro",false);
         StringBuilder answer=new StringBuilder(),links=new StringBuilder();String outcome="";
         try{
             if(clock.cancelled)throw new CancellationException();
+            if(cloud!=null){
+                boolean review=intent.getBooleanExtra("review",false);
+                clock.phase=review?"Проверяю ответ в облаке":"Запрашиваю OpenRouter";
+                Cloud.run(clock,cloud,request,review,answer);
+            }else{
             JSONArray history=new JSONArray(store.getString(clock.chat,"[]"));
             int slot=slot(history,clock.id);
             if(slot<0)throw new CancellationException();
@@ -146,6 +155,7 @@ public final class NovaService extends Service {
                     infer(prompt,answer,clock);
                 }
                 if(links.length()>0&&answer.length()>0)answer.append("\n\nИсточники поиска:").append(links);
+            }
         }catch(Exception e){outcome="Ошибка: "+e.getMessage();}
         long total=clock.elapsed();String text=answer.toString().trim();
         String result=clock.cancelled?"Остановлено":outcome;
