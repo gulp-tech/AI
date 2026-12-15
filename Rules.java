@@ -4,6 +4,18 @@ import java.util.regex.*;
 
 final class Rules {
     static final String ID="Я NovaAI.";
+    static String duration(long ms){
+        if(ms<100)return "< 0,1 с";
+        if(ms<60000)return (ms/1000)+","+(ms/100%10)+" с";
+        return ms/60000+" мин "+(ms/1000%60)+" с";
+    }
+    static boolean needsWeb(String query){
+        return query.toLowerCase(Locale.ROOT).matches("(?s).*(поищи|найди в интернете|проверь в интернете|загугли|проверь в сети|последн[а-я]+ верси[а-я]+|актуальн[а-я]+ верси[а-я]+|search the web|look up online).*" );
+    }
+    static String context(String text){
+        if(text.length()<=5400)return text;
+        return text.substring(0,2600)+"\n[… middle omitted …]\n"+text.substring(text.length()-2700);
+    }
     static boolean identity(String q){
         String s=q.toLowerCase(Locale.ROOT).trim().replaceAll("[?!.]+$","").replaceAll("\\s+"," ");
         if(s.matches(".*(напиши|сделай|создай|исправь|сгенерируй|сравни|объясни|напечатай|переведи).*"))return false;
