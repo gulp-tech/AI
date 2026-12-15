@@ -13,3 +13,4 @@
 /test.mcpack
 /pyodide-*.tgz
 /resources.zip
+__pycache__/
