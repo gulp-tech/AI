@@ -1,0 +1,78 @@
+package tech.gulp.coder;
+
+import java.io.*;
+import java.net.*;
+import java.security.*;
+import java.util.Locale;
+import java.util.function.*;
+import java.util.concurrent.CancellationException;
+
+/** A partial download never becomes the active model before SHA-256 verification. */
+final class ProModel {
+    static final long SIZE=4683074336L;
+    static final String SHA="1664fccab734674a50763490a8c6931b70e3f2f8ec10031b54806d30e5f956b6";
+    static final String URL_STR="https://huggingface.co/bartowski/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/1f629da0c8bed16b9e50cee91c70693650e66c35/Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf";
+    final File part,model;
+    final long size;
+    final String hash;
+    final BooleanSupplier stopped;
+    final Consumer<String> report;
+    ProModel(File file,long size,String hash,BooleanSupplier stopped,Consumer<String> report){
+        this.model=file;this.part=new File(file.getPath()+".part");this.size=size;this.hash=hash;
+        this.stopped=stopped;this.report=report;
+    }
+    void check(){if(stopped.getAsBoolean())throw new CancellationException();}
+    void transfer(InputStream input,long offset,OutputStream output,String label)throws IOException{
+        byte[] buffer=new byte[262144];long last=-1;int n;
+        while((n=input.read(buffer))!=-1){
+            check();offset+=n;
+            if(offset>size)throw new IOException("Неверный размер файла");
+            output.write(buffer,0,n);
+            long percent=offset*100/size;
+            if(percent!=last){last=percent;report.accept(label+" · "+percent+"%");}
+        }
+        if(offset!=size)throw new EOFException("Передача прервана. Нажмите Pro для продолжения");
+    }
+    void copy(InputStream input,long offset)throws IOException{
+        if(offset!=0&&offset!=part.length())throw new IOException("Неверная позиция загрузки");
+        if(part.getParentFile().getUsableSpace()+part.length()<size+268435456L)throw new IOException("Недостаточно места для модели");
+        try(OutputStream out=new FileOutputStream(part,offset>0)){
+            transfer(input,offset,out,"Загрузка Pro");
+        }
+    }
+    void verify()throws IOException{
+        MessageDigest digest;
+        try{digest=MessageDigest.getInstance("SHA-256");}catch(NoSuchAlgorithmException e){throw new AssertionError(e);}
+        try(InputStream in=new FileInputStream(part)){
+            transfer(in,0,new OutputStream(){
+                public void write(int b){digest.update((byte)b);}
+                public void write(byte[] bytes,int start,int count){digest.update(bytes,start,count);}
+            },"Проверка Pro");
+        }
+        StringBuilder actual=new StringBuilder();
+        for(byte b:digest.digest())actual.append(String.format(Locale.ROOT,"%02x",b&255));
+        if(!hash.contentEquals(actual)){part.delete();throw new IOException("Неверная модель или файл повреждён");}
+        check();if(!part.renameTo(model))throw new IOException("Не удалось сохранить модель");
+    }
+    void download()throws IOException{
+        long offset=part.length();if(offset==size){verify();return;}
+        URL url=new URL(URL_STR);
+        for(int hops=0;hops<8;hops++){
+            check();
+            if(!url.getProtocol().equals("https"))throw new IOException("Небезопасное перенаправление");
+            HttpURLConnection conn=(HttpURLConnection)url.openConnection();
+            conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(20000);conn.setReadTimeout(35000);
+            conn.setRequestProperty("Accept-Encoding","identity");
+            if(offset>0)conn.setRequestProperty("Range","bytes="+offset+"-");
+            try{
+                int code=conn.getResponseCode();
+                if(code>=300&&code<400&&conn.getHeaderField("Location")!=null){url=new URL(url,conn.getHeaderField("Location"));continue;}
+                if(code==200)offset=0;
+                else if(code!=206||!String.valueOf(conn.getHeaderField("Content-Range")).startsWith("bytes "+offset+"-"))throw new IOException("Сервер: "+code);
+                try(InputStream in=conn.getInputStream()){copy(in,offset);}
+            }finally{conn.disconnect();}
+            verify();return;
+        }
+        throw new IOException("Слишком много перенаправлений");
+    }
+}

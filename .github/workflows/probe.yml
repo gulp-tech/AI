@@ -41,4 +41,15 @@ jobs:
               string();total+=math.prod(read('Q') for _ in range(read('I')));read('I');read('Q')
           print('::notice::Parameter count',total)
           assert total>7500000000
+          # Confirm the app pins the exact verified model file.
           PY
+          grep -q "$(cut -d ' ' -f1 hash)" ProModel.java
+          mkdir llama
+          curl -fsSL https://codeload.github.com/ggml-org/llama.cpp/tar.gz/74d4f5b041ad837153b0e90fc864b8290e01d8d5 | tar xz --strip-components=1 -C llama
+          sed -i '/\/\/ print the prompt token-by-token/,/\/\/ prepare a batch for the prompt/d' llama/examples/simple/simple.cpp
+          cmake -S llama -B test-engine -G Ninja -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DBUILD_SHARED_LIBS=OFF
+          cmake --build test-engine --target llama-simple -j 3
+          test-engine/bin/llama-simple -m weights.gguf -ngl 0 -n 64 $'<|im_start|>system\nYou are a coding assistant.<|im_end|>\n<|im_start|>user\nWrite a Python function to add two numbers. Only code.<|im_end|>\n<|im_start|>assistant\n' > result.txt
+          grep -q 'def ' result.txt
+          grep -q 'return ' result.txt
+          echo '::notice::Pro inference generated a Python function and return statement.'
