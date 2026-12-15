@@ -20,7 +20,7 @@ def wait_for(label,tap=False):
         for node in root.iter('node'):
             text=node.get('text') or node.get('content-desc') or ''
             if text:labels.append(text)
-            if label.lower() in text.lower() and node.get('package')=='tech.gulp.nova.orbitcompact':
+            if label.lower() in text.lower() and node.get('package')=='tech.gulp.nova.auroracompact':
                 if tap:
                     x,y,r,b=map(int,re.findall(r'\d+',node.get('bounds')))
                     if x>=r or y>=b:continue
@@ -31,11 +31,14 @@ def wait_for(label,tap=False):
 
 try:
     adb('install','-g','NovaAI-Compact.apk')
-    adb('shell','am','start','-W','-n','tech.gulp.nova.orbitcompact/tech.gulp.coder.Main')
+    adb('shell','am','start','-W','-n','tech.gulp.nova.auroracompact/tech.gulp.coder.Main')
 except subprocess.CalledProcessError as e:fail(e.output)
 wait_for('Позже',True)
 wait_for('Lite · 1,5',True)
 wait_for('Что создадим')
+wait_for('Облачный запрос',True)
+wait_for('openrouter/free')
+wait_for('Назад',True)
 wait_for('Спросите NovaAI',True)
 adb('shell','input','text','who%sare%syou')
 wait_for('Отправить',True)
@@ -48,5 +51,5 @@ wait_for('История чатов',True)
 wait_for('who are you',True)
 wait_for('Я NovaAI.')
 adb('shell','input','keyevent','KEYCODE_HOME')
-adb('shell','am','start','-W','-n','tech.gulp.nova.orbitcompact/tech.gulp.coder.Main')
+adb('shell','am','start','-W','-n','tech.gulp.nova.auroracompact/tech.gulp.coder.Main')
 wait_for('Я NovaAI.')
