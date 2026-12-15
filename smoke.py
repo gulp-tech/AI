@@ -8,7 +8,7 @@ def fail(msg):
     print('::error::'+msg[:1500].replace('\n',' '),flush=True)
     raise SystemExit(1)
 
-def wait_for(label,tap=False,package='tech.gulp.nova.cutcompact'):
+def wait_for(label,tap=False,package='tech.gulp.nova.sheetcompact'):
     labels=[]
     for _ in range(7):
         time.sleep(1)
@@ -18,7 +18,7 @@ def wait_for(label,tap=False,package='tech.gulp.nova.cutcompact'):
         except (ET.ParseError,subprocess.CalledProcessError):continue
         labels=[]
         for node in root.iter('node'):
-            text=node.get('text') or node.get('content-desc') or ''
+            text=node.get('text') or node.get('content-desc') or node.get('hint') or ''
             if text:labels.append(text)
             if label.lower() in text.lower() and (package is None or node.get('package')==package):
                 if tap:
@@ -32,11 +32,41 @@ def wait_for(label,tap=False,package='tech.gulp.nova.cutcompact'):
 
 try:
     adb('install','-g','NovaAI-Studio.apk')
-    adb('shell','am','start','-W','-n','tech.gulp.nova.cutcompact/tech.gulp.coder.Main')
+    adb('shell','am','start','-W','-n','tech.gulp.nova.sheetcompact/tech.gulp.coder.Main')
 except subprocess.CalledProcessError as e:fail(e.output)
 wait_for('Позже',True)
 wait_for('Закрыть',True)
 wait_for('Что создадим')
+wait_for('NovaAI Lite',True)
+wait_for('Обновления NovaAI',True)
+wait_for('Включить автопроверку')
+wait_for('Назад',True)
+wait_for('Сменить тему',True)
+wait_for('NovaAI Lite',True)
+wait_for('Закрыть',True)
+wait_for('Мои приложения',True)
+wait_for("Фото и текстуры",True)
+wait_for("Камень",True)
+wait_for("32 × 32")
+wait_for("64",True)
+wait_for("64 × 64")
+wait_for("Закрыть",True)
+wait_for('Пример  ·  Змейка',True)
+wait_for('Собрать APK',True)
+wait_for('Save',True,None)
+time.sleep(2)
+import hashlib
+pkg='app.nova.p'+hashlib.sha256('Змейка'.encode()).hexdigest()[:16]
+try:
+    adb('pull','/sdcard/Download/Змейка.apk','Export.apk')
+    adb('install','Export.apk')
+    adb('shell','am','start','-W','-n',pkg+'/nova.player.WebApp')
+except subprocess.CalledProcessError as e:fail(e.output)
+wait_for('Играть',True,pkg)
+wait_for('Заново',False,pkg)
+
+adb("shell","am","force-stop","tech.gulp.nova.sheetcompact")
+adb('shell','am','start','-W','-n','tech.gulp.nova.sheetcompact/tech.gulp.coder.Main')
 wait_for('Мои приложения',True)
 wait_for("Видеомонтаж",True)
 import imageio_ffmpeg
@@ -60,22 +90,3 @@ adb('pull','/sdcard/Download/Nova-clip.mp4','clip.mp4')
 metadata=subprocess.run([ffmpeg,'-i','clip.mp4','-f','null','-'],capture_output=True,text=True,check=True).stderr
 assert 'Duration: 00:00:02.' in metadata and 'Audio:' not in metadata and 'Video: h264' in metadata,metadata
 wait_for('Закрыть',True)
-wait_for("Фото и текстуры",True)
-wait_for("Камень",True)
-wait_for("32 × 32")
-wait_for("64",True)
-wait_for("64 × 64")
-wait_for("Закрыть",True)
-wait_for('Пример  ·  Змейка',True)
-wait_for('Собрать APK',True)
-wait_for('Save',True,None)
-time.sleep(2)
-import hashlib
-pkg='app.nova.p'+hashlib.sha256('Змейка'.encode()).hexdigest()[:16]
-try:
-    adb('pull','/sdcard/Download/Змейка.apk','Export.apk')
-    adb('install','Export.apk')
-    adb('shell','am','start','-W','-n',pkg+'/nova.player.WebApp')
-except subprocess.CalledProcessError as e:fail(e.output)
-wait_for('Играть',True,pkg)
-wait_for('Заново',False,pkg)

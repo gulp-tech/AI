@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          gh release download fix-49637552278 -p NovaAI-Studio.apk
+          gh release download fix-49641824319 -p NovaAI-Studio.apk
           pip install imageio-ffmpeg==0.6.0
           sudo chmod 666 /dev/kvm
         env:
