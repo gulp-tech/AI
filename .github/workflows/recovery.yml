@@ -24,10 +24,9 @@ jobs:
           key: engine-${{ hashFiles('native.sh') }}
       - name: Build small APK
         run: |
-          sed -i s@tech.gulp.nova.aurora@tech.gulp.nova.auroralite@g AndroidManifest.xml
-          sed -i 's/versionCode="11"/versionCode="13"/; s/versionName="1.0"/versionName="1.0.2"/' AndroidManifest.xml
+          sed -i s@tech.gulp.nova.forge@tech.gulp.nova.forgecompact@g AndroidManifest.xml
           LITE=1 bash build.sh
-          mv NovaAI.apk NovaAI-LiteFix.apk
+          mv NovaAI.apk NovaAI-Studio.apk
       - name: Verify extraction from published 1.0
         env:
           GH_TOKEN: ${{ github.token }}
@@ -42,4 +41,4 @@ jobs:
       - name: Publish recovery
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "fix-$GITHUB_RUN_ID" NovaAI-LiteFix.apk --target "$GITHUB_SHA" --prerelease --title 'NovaAI 1.0.2 · Compact 64-bit' --notes 'Choose Pro for automatic 4.68 GB download, or direct Lite download (1.12 GB), no previous APK needed.'
+        run: gh release create "fix-$GITHUB_RUN_ID" NovaAI-Studio.apk Snake.apk --target "$GITHUB_SHA" --prerelease --title 'NovaAI 1.1 · Studio 64-bit' --notes 'NovaAI-Studio.apk includes the offline APK builder. Snake.apk is a sample export. Models downloaded separately.'

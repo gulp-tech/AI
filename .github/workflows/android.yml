@@ -44,4 +44,4 @@ jobs:
       - name: Publish preview
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "nova-$GITHUB_RUN_ID" NovaAI.apk --target "$GITHUB_SHA" --prerelease --title 'NovaAI 1.0 · Android 64-bit' --notes-file assets/source.txt
+        run: gh release create "nova-$GITHUB_RUN_ID" NovaAI.apk --target "$GITHUB_SHA" --prerelease --title 'NovaAI 1.1 · Android 64-bit' --notes-file assets/source.txt

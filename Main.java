@@ -58,7 +58,7 @@ public class Main extends Activity {
     }
     TextView action(String s,Runnable r){
         TextView v=label(s,15,LILAC);pad(v,13,12);v.setGravity(Gravity.CENTER);
-        v.setOnClickListener(w->r.run());return v;
+        v.setOnClickListener(w->r.run());press(v);return v;
     }
     LinearLayout.LayoutParams flex(){return new LinearLayout.LayoutParams(0,-2,1);}
     public void onCreate(Bundle state){
@@ -84,6 +84,7 @@ public class Main extends Activity {
         ImageButton theme=icon(light?"moon":"sun","Сменить тему",()->{
             saveDraft();store.edit().putBoolean("light",!light).apply();recreate();
         });bar.addView(theme);
+        bar.addView(icon("packagebox","Мои приложения",this::projects));
         bar.addView(icon("compose","Новый чат",this::newChat));
         scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);scroll.setFillViewport(true);chat=box(false);scroll.addView(chat);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -164,7 +165,10 @@ public class Main extends Activity {
         }
         if(!j.chat.equals(current))return;
         refresh();status.setText(result);
-        if(html!=null&&follow&&!isDestroyed()&&hasWindowFocus()&&input.length()==0&&!NovaService.pending(current))preview(html);
+        if(html!=null&&follow&&!isDestroyed()&&hasWindowFocus()&&input.length()==0&&!NovaService.pending(current)){
+            int slot=history.length()-2;
+            if(slot>=0&&Rules.apk(history.optJSONArray(slot).optString(1)))editor("Мой проект",html,0);else preview(html);
+        }
     }
     void pending(String id){
         chat.setGravity(Gravity.TOP);
@@ -311,7 +315,7 @@ public class Main extends Activity {
         ImageButton b=new ImageButton(this);
         b.setImageResource(getResources().getIdentifier(name,"drawable",getPackageName()));
         b.setColorFilter(WHITE);b.setContentDescription(desc);b.setBackgroundColor(0);pad(b,11,11);
-        b.setOnClickListener(v->task.run());return b;
+        b.setOnClickListener(v->task.run());press(b);return b;
     }
     void copy(String s){
         getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("NovaAI",s));
@@ -331,6 +335,7 @@ public class Main extends Activity {
         Dialog d=new Dialog(this,light?android.R.style.Theme_Material_Light_NoActionBar:android.R.style.Theme_Material_NoActionBar);
         LinearLayout panel=box(false);panel.setBackgroundColor(BG);pad(panel,18,24);
         LinearLayout top=box(true);top.addView(label("История",24,WHITE),flex());top.addView(action("Закрыть",d::dismiss));panel.addView(top);
+        panel.addView(action("Мои приложения  ·  APK",()->{d.dismiss();projects();}));
         panel.addView(action("＋  Новый чат",()->{d.dismiss();newChat();}));
         ScrollView list=new ScrollView(this);LinearLayout items=box(false);list.addView(items);panel.addView(list,new LinearLayout.LayoutParams(-1,0,1));
         List<String> ids=new ArrayList<>();
@@ -348,8 +353,8 @@ public class Main extends Activity {
                     draftFiles.remove(id);if(id.equals(current)){current=null;newChat();}
                 }).show()));items.addView(row);
         }
-        panel.addView(label("NovaAI 1.0 · Aurora",13,MUTED));
-        d.setContentView(panel);d.show();
+        panel.addView(label("NovaAI 1.1 · Studio",13,MUTED));
+        d.setContentView(panel);pop(d,panel);
     }
     void persist(){
         SharedPreferences.Editor e=store.edit();
@@ -412,10 +417,10 @@ public class Main extends Activity {
         head.addView(icon("save","Сохранить файл",()->saveBytes(file,src.getBytes(UTF_8))));
         HorizontalScrollView pane=new HorizontalScrollView(this);TextView code=label(src,14,WHITE);
         code.setTypeface(Typeface.MONOSPACE);code.setTextIsSelectable(true);pad(code,4,10);pane.addView(code);card.addView(pane);
-        if(!artifact&&src.length()>550){
+        if(src.length()>550){
             pane.setVisibility(View.GONE);
             TextView show=action("Показать код",()->{});
-            show.setOnClickListener(v->{boolean visible=pane.getVisibility()==View.VISIBLE;pane.setVisibility(visible?View.GONE:View.VISIBLE);show.setText(visible?"Показать код":"Скрыть код");if(!visible)reveal(pane);});
+            show.setOnClickListener(v->{boolean visible=pane.getVisibility()==View.VISIBLE;android.transition.TransitionManager.beginDelayedTransition(card,new android.transition.AutoTransition().setDuration(200));pane.setVisibility(visible?View.GONE:View.VISIBLE);show.setText(visible?"Показать код":"Скрыть код");if(!visible)reveal(pane);});
             card.addView(show);
         }
         if(src.length()>550)card.addView(action("Копировать весь код",()->copy(src)));
@@ -429,16 +434,110 @@ public class Main extends Activity {
         if(ext.equals("svg"))card.addView(action("Открыть SVG",()->preview(src)));
         if(ext.equals("java")&&src.contains("org.bukkit"))card.addView(action("JAR · шаблон команды",this::plugin));
         if(ext.equals("html")){
+            TextView apk=action("Собрать APK",()->editor(src.contains("Змейка")?"Змейка":"Мой проект",src,0));
+            apk.setTypeface(Typeface.DEFAULT_BOLD);card.addView(apk,-1,-2);
             LinearLayout row=box(true);card.addView(row,-1,-2);
             TextView play=action("Открыть игру",()->preview(src));play.setText(src.contains("Змейка")?"Играть":"Открыть здесь");
             shape(play,0xff5367e5,14);play.setTextColor(0xffffffff);row.addView(play,flex());
             row.addView(icon("external","Открыть в браузере",()->browser(src)));pad(card,12,12);
         }
     }
+    void press(View view){
+        android.animation.StateListAnimator states=new android.animation.StateListAnimator();
+        for(boolean down:new boolean[]{true,false}){
+            float size=down?.956f:1f;
+            android.animation.ObjectAnimator animation=android.animation.ObjectAnimator.ofPropertyValuesHolder(view,
+                android.animation.PropertyValuesHolder.ofFloat("scaleX",size),android.animation.PropertyValuesHolder.ofFloat("scaleY",size));
+            animation.setDuration(down?85:180);animation.setInterpolator(new android.view.animation.DecelerateInterpolator());
+            states.addState(down?new int[]{android.R.attr.state_pressed}:new int[0],animation);
+        }
+        view.setStateListAnimator(states);
+    }
+    void pop(Dialog dialog,View content){
+        dialog.show();Window w=dialog.getWindow();w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(BG));
+        w.setStatusBarColor(BG);w.setNavigationBarColor(BG);
+        if(light)w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        content.setFitsSystemWindows(true);reveal(content);
+    }
+    Dialog page(){return new Dialog(this,light?android.R.style.Theme_Material_Light_NoActionBar:android.R.style.Theme_Material_NoActionBar);}
+    void projects(){
+        Dialog d=page();LinearLayout body=box(false);body.setBackgroundColor(BG);
+        LinearLayout header=box(true);pad(header,12,8);header.addView(icon("close","Закрыть",d::dismiss));
+        TextView title=label("Мои приложения",21,WHITE);title.setTypeface(Typeface.DEFAULT_BOLD);header.addView(title,flex());body.addView(header);
+        ScrollView scroll=new ScrollView(this);LinearLayout cards=box(false);pad(cards,18,12);scroll.addView(cards);body.addView(scroll,-1,-1);
+        TextView create=action("＋   Новый проект",()->{d.dismiss();editor("Мой проект","<!doctype html><html lang='ru'><head><meta charset='utf-8'><title>Мой проект</title></head><body style='font:18px system-ui;padding:24px'><h1>Привет!</h1></body></html>",0);});
+        shape(create,0xff6153db,16);create.setTextColor(0xffffffff);cards.addView(create,-1,-2);
+        cards.addView(action("Открыть файл HTML",()->{d.dismiss();startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),12);}));
+        List<String> keys=new ArrayList<>();for(String k:store.getAll().keySet())if(k.startsWith("project:"))keys.add(k);
+        keys.sort((a,b)->Long.compare(store.getLong("modified:"+b,0),store.getLong("modified:"+a,0)));
+        if(keys.isEmpty()){
+            TextView hint=label("Здесь сохраняются исходники ваших приложений. Начните с примера или попросите NovaAI создать игру в чате.",15,MUTED);pad(hint,8,14);cards.addView(hint);
+        }
+        cards.addView(action("Пример  ·  Змейка",()->{
+            try(Scanner scan=new Scanner(getAssets().open("snake.html"),"UTF-8")){d.dismiss();editor("Змейка",scan.useDelimiter("\\A").next(),2);}catch(IOException e){notice("Не удалось открыть пример");}
+        }));
+        for(String k:keys){
+            String name=k.substring(8);int color=store.getInt("color:"+k,0);
+            LinearLayout row=box(true);surface(row,18);pad(row,12,10);
+            ImageView badge=new ImageView(this);badge.setImageBitmap(DeviceBuild.icon(name,DeviceBuild.COLORS[color]));row.addView(badge,dp(44),dp(44));
+            TextView link=action(name,()->{d.dismiss();editor(name,store.getString(k,""),color);});link.setGravity(Gravity.START);link.setTextColor(WHITE);row.addView(link,flex());
+            row.addView(icon("close","Удалить проект",()->new AlertDialog.Builder(this).setTitle("Удалить исходник «"+name+"»?").setNegativeButton("Отмена",null).setPositiveButton("Удалить",(a,b)->{
+                store.edit().remove(k).remove("color:"+k).remove("modified:"+k).apply();cards.removeView(row);
+            }).show()));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(10);cards.addView(row,lp);
+        }
+        d.setContentView(body);pop(d,body);
+    }
+    void editor(String initial,String html,int startColor){
+        Dialog d=page();LinearLayout body=box(false);body.setBackgroundColor(BG);
+        LinearLayout head=box(true);pad(head,12,8);head.addView(icon("close","Закрыть редактор",d::dismiss));
+        TextView title=label("Сборка APK",21,WHITE);title.setTypeface(Typeface.DEFAULT_BOLD);head.addView(title,flex());body.addView(head);
+        LinearLayout form=box(false);pad(form,18,6);body.addView(form,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout row=box(true);form.addView(row,-1,-2);ImageView badge=new ImageView(this);row.addView(badge,dp(64),dp(64));
+        LinearLayout meta=box(false);pad(meta,12,0);row.addView(meta,flex());meta.addView(label("Название приложения",12,MUTED));
+        EditText name=new EditText(this);name.setTextColor(WHITE);name.setSingleLine();name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(32)});name.setText(initial);meta.addView(name,-1,-2);
+        int[] color={startColor};Runnable update=()->badge.setImageBitmap(DeviceBuild.icon(name.getText().toString().trim(),DeviceBuild.COLORS[color[0]]));update.run();
+        name.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int b,int c){}public void onTextChanged(CharSequence s,int a,int b,int c){update.run();}public void afterTextChanged(android.text.Editable s){}});
+        LinearLayout palette=box(true);palette.setGravity(Gravity.CENTER);form.addView(palette,-1,-2);
+        for(int i=0;i<DeviceBuild.COLORS.length;i++){
+            int index=i;TextView swatch=label(i==startColor?"✓":"",19,0xffffffff);swatch.setGravity(Gravity.CENTER);shape(swatch,DeviceBuild.COLORS[i],20);press(swatch);
+            swatch.setContentDescription("Цвет иконки "+(i+1));swatch.setOnClickListener(v->{((TextView)palette.getChildAt(color[0])).setText("");color[0]=index;swatch.setText("✓");update.run();reveal(badge);});
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(36),dp(36));lp.setMargins(dp(7),dp(12),dp(7),dp(12));palette.addView(swatch,lp);
+        }
+        LinearLayout tools=box(true);tools.addView(label("index.html",14,LILAC),flex());form.addView(tools,-1,-2);
+        EditText src=new EditText(this);src.setTextColor(WHITE);src.setTypeface(Typeface.MONOSPACE);src.setTextSize(14);src.setGravity(Gravity.TOP|Gravity.START);src.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);surface(src,18);pad(src,14,12);src.setText(html);form.addView(src,new LinearLayout.LayoutParams(-1,0,1));
+        tools.addView(icon("copy","Копировать HTML",()->copy(src.getText().toString())));
+        tools.addView(action("Просмотр",()->preview(src.getText().toString())));
+        TextView info=label("Автономный HTML, CSS и JavaScript. Без доступа к сети. Для обновления оставьте прежнее название.",12,MUTED);pad(info,2,10);form.addView(info);
+        LinearLayout actions=box(true);form.addView(actions,-1,-2);
+        TextView build=action("Собрать APK",()->{});shape(build,0xff6355dc,16);build.setTextColor(0xffffffff);build.setTypeface(Typeface.DEFAULT_BOLD);
+        Runnable save=()->{
+            String key="project:"+name.getText().toString().trim();
+            store.edit().putString(key,src.getText().toString()).putInt("color:"+key,color[0]).putLong("modified:"+key,System.currentTimeMillis()).apply();
+        };
+        actions.addView(action("Сохранить",()->{if(name.length()==0||name.getText().toString().trim().isEmpty()){name.setError("Введите название");return;}save.run();notice("В моих приложениях");}));actions.addView(build,flex());
+        build.setOnClickListener(v->{
+            String text=src.getText().toString(),titleText=name.getText().toString().trim();int picked=DeviceBuild.COLORS[color[0]];
+            if(titleText.isEmpty()){name.setError("Введите название");return;}
+            if(Rules.html(text)==null){info.setText("Нужен полный документ с <html> и </html>.");return;}
+            build.setEnabled(false);build.setText("Подписываю…");save.run();
+            worker.execute(()->{
+                try{
+                    byte[] bytes=DeviceBuild.build(this,titleText,text,picked);
+                    runOnUiThread(()->{
+                        if(!d.isShowing()||isDestroyed())return;
+                        build.setEnabled(true);build.setText("Собрать APK");info.setText("Подпись APK v2 проверена. Выберите папку для файла.");
+                        saveBytes(titleText+".apk",bytes);
+                    });
+                }catch(Exception e){runOnUiThread(()->{build.setEnabled(true);build.setText("Повторить");info.setText("Ошибка сборки: "+e.getMessage());});}
+            });
+        });
+        d.setContentView(body);pop(d,body);
+    }
     void saveBytes(String file,byte[] bytes){
         export=bytes;
         startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,file),2);
+            .setType(file.endsWith(".apk")?"application/vnd.android.package-archive":"application/octet-stream").putExtra(Intent.EXTRA_TITLE,file),2);
     }
     void plugin(){
         LinearLayout form=box(false);pad(form,20,6);
@@ -454,8 +553,9 @@ public class Main extends Activity {
             }).show();
     }
     void reveal(View v){
-        v.setAlpha(0f);v.setTranslationY(dp(9));
-        v.animate().alpha(1f).translationY(0).setDuration(230).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        if(!android.animation.ValueAnimator.areAnimatorsEnabled())return;
+        v.setAlpha(0f);v.setTranslationY(dp(12));
+        v.animate().alpha(1f).translationY(0).setDuration(290).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
     }
     void browser(String html){
         try{
@@ -482,6 +582,11 @@ public class Main extends Activity {
         if(open)preview(answer);
     }
     boolean shortcut(String q){
+        if(Rules.buildLast(q)){
+            String html=attachments.isEmpty()?latestPage():Rules.bundle(attachments.values().iterator().next());
+            if(html!=null){input.setText("");editor("Мой проект",html,0);}else projects();
+            return true;
+        }
         if(!attachments.isEmpty())return false;
         if(Rules.snake(q)){
             try(Scanner scan=new Scanner(getAssets().open("snake.html"),"UTF-8")){
@@ -548,13 +653,13 @@ public class Main extends Activity {
     }
     void suggestion(LinearLayout list,String category,String title,String prompt,boolean submit){
         LinearLayout row=box(true);surface(row,19);pad(row,13,12);
-        String glyph=category.equals("Игры")?"game":category.equals("Код")?"brackets":"terminal";
-        int tint=category.equals("Игры")?(light?0xff7045cd:0xffbfa1ff):category.equals("Код")?(light?0xff087e75:0xff5ad9c2):LILAC;
+        String glyph=category.equals("APK")?"packagebox":category.equals("Игры")?"game":"terminal";
+        int tint=category.equals("Игры")?(light?0xff7045cd:0xffbfa1ff):category.equals("APK")?(light?0xff087e75:0xff5ad9c2):LILAC;
         ImageView tile=new ImageView(this);tile.setImageResource(getResources().getIdentifier(glyph,"drawable",getPackageName()));
         tile.setColorFilter(tint);shape(tile,(tint&0xffffff)|0x1c000000,12);pad(tile,9,9);row.addView(tile,dp(40),dp(40));
         TextView caption=label(title,15,WHITE);pad(caption,12,0);caption.setTypeface(Typeface.create("sans-serif-medium",0));row.addView(caption,flex());
         ImageView arrow=new ImageView(this);arrow.setImageResource(getResources().getIdentifier("forward","drawable",getPackageName()));arrow.setColorFilter(MUTED);row.addView(arrow,dp(19),dp(19));
-        row.setOnClickListener(v->{input.setText(prompt);input.setSelection(prompt.length());if(submit)ask();else input.requestFocus();});
+        press(row);row.setOnClickListener(v->{input.setText(prompt);input.setSelection(prompt.length());if(submit)ask();else input.requestFocus();});
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(9);list.addView(row,lp);
     }
     void render(){
@@ -566,8 +671,11 @@ public class Main extends Activity {
             TextView sub=label("Начните с идеи или прикрепите код",15,MUTED);pad(sub,0,6);chat.addView(sub);
             LinearLayout ideas=box(false);pad(ideas,5,22);chat.addView(ideas,-1,-2);
             suggestion(ideas,"Игры","Создать игру «Змейка»","Сделай мне игру в браузере про змейку",true);
-            suggestion(ideas,"Код","Разобрать ошибку в коде","Помоги исправить ошибку в коде: ",false);
+            suggestion(ideas,"APK","Создать приложение","Создай APK для Android: ",false);
             suggestion(ideas,"Python","Запустить Python","Открой Python",true);
+            if(android.animation.ValueAnimator.areAnimatorsEnabled())for(int k=0;k<ideas.getChildCount();k++){
+                View item=ideas.getChildAt(k);item.setAlpha(0f);item.setTranslationY(dp(15));item.animate().alpha(1).translationY(0).setStartDelay(70*k).setDuration(340).start();
+            }
         }else{
             for(int i=0;i<history.length();i++){
                 JSONArray m=history.optJSONArray(i);if(m.length()>6){pending(m.optString(6));continue;}timing(m.optLong(3,-1),m.optLong(4,-1),m.optInt(5,0));message(m.optBoolean(0),m.optString(1),m.optBoolean(2));
@@ -579,6 +687,16 @@ public class Main extends Activity {
     void lock(boolean value){busy=value;attach.setEnabled(!value);send.setImageResource(getResources().getIdentifier(value?"stop":"send","drawable",getPackageName()));send.setContentDescription(value?"Остановить":"Отправить");}
     protected void onActivityResult(int id,int result,Intent data){
         super.onActivityResult(id,result,data);if(id==8){notifications();return;}if(result!=RESULT_OK||data==null)return;
+        if(id==12){
+            worker.execute(()->{
+                try(InputStream in=getContentResolver().openInputStream(data.getData())){
+                    ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
+                    while((n=in.read(buf))!=-1){if(bytes.size()+n>1000000)throw new IOException("До 1 МБ");bytes.write(buf,0,n);}
+                    String page=bytes.toString("UTF-8");if(Rules.html(page)==null)throw new IOException("Нужен полный HTML");
+                    runOnUiThread(()->{if(!isDestroyed())editor("Мой проект",page,0);});
+                }catch(Exception e){notice("Не удалось открыть: "+e.getMessage());}
+            });return;
+        }
         if(id==5){if(data.getData()!=null)installModel(data.getData(),true);return;}
         if(id==4){if(data.getData()!=null)installModel(data.getData(),false);return;}
         if(id==3){if(data.getData()!=null)importModel(data.getData());return;}
@@ -678,6 +796,7 @@ public class Main extends Activity {
         LinearLayout frame=box(false);shape(frame,BG,22);frame.setClipToOutline(true);
         LinearLayout header=box(true);pad(header,10,4);
         TextView caption=label(title,15,WHITE);caption.setTypeface(Typeface.DEFAULT_BOLD);caption.setSingleLine();header.addView(caption,flex());
+        if(src!=null&&Rules.html(src)!=null)header.addView(icon("packagebox","Собрать APK",()->{dialog.dismiss();editor("Мой проект",src,0);}));
         if(src!=null)header.addView(icon("external","Открыть в браузере",()->browser(src)));
         ImageButton toggle=icon("expand","На весь экран",()->{});header.addView(toggle);
         header.addView(icon("close","Закрыть",dialog::dismiss));frame.addView(header);

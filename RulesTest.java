@@ -14,6 +14,10 @@ public class RulesTest {
         assert !Rules.needsWeb("напиши пример на Java");
         String longText="START"+new String(new char[9000])+"END";
         assert Rules.context(longText).startsWith("START")&&Rules.context(longText).endsWith("END")&&Rules.context(longText).length()<5500;
+        assert Rules.buildLast("Собери APK");
+        assert Rules.buildLast("сделай мне .apk");
+        assert Rules.app("Создай APK для Android: калькулятор");
+        assert !Rules.buildLast("Сделай APK с календарём");
         assert Rules.snake("сделай мне игру в браузере про змейку");
         assert !Rules.snake("Сделай змейку на Python");
         assert Rules.app("создай игру в браузере про кошку");

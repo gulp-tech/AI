@@ -14,3 +14,7 @@
 /pyodide-*.tgz
 /resources.zip
 __pycache__/
+/player-classes/
+/player-dex/
+/player-res/
+/icons.zip

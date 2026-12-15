@@ -51,9 +51,17 @@ final class Rules {
         int i=end.find()?end.start():page.length();
         return page.substring(0,i)+styles+scripts+page.substring(i);
     }
+    static boolean buildLast(String q){
+        return q.trim().toLowerCase(Locale.ROOT).matches("(собери|сделай|создай|экспортируй|скачай|build|export)( мне)?( это| игру| проект)?( в)? \\.?apk[.! ]*");
+    }
+    static boolean apk(String q){
+        String s=q.toLowerCase(Locale.ROOT);
+        return s.matches("(?s).*(apk|апк).*" )&&s.matches("(?s).*(собери|создай|сделай|напиши|build|make|create|разработай).*");
+    }
     static boolean app(String q){
         String s=q.toLowerCase(Locale.ROOT);
         if(s.matches("(?s).*(python|пайтон|питон|\\.py\\b).*"))return false;
+        if(apk(q))return true;
         if(s.matches("(?s).*(сделай|создай|напиши|разработай|сгенерируй).*")&&s.matches("(?s).*(браузер|html|веб-игр|веб игру).*")&&!s.contains("не открывай"))return true;
         return !s.contains("не открывай")&&!s.contains("не запускай")&&s.matches("(?s).*(открой|открыть|запусти|запустить|прямо здесь|прям тут|в чате|предпросмотр|preview|run here).*" )
             &&s.matches("(?s).*(игр[уаы]|приложени|сайт|страниц|html|калькулятор|таймер|game|app|его здесь|её здесь).*" );
