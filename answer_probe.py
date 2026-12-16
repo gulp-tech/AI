@@ -10,7 +10,7 @@ note=answer('Напиши короткое сообщение коллеге: в
 edit=answer('Перепиши короче, сохрани место и время.','Пригласи Иру на встречу в кафе Мир к 17:30.','Ира, приглашаю тебя на нашу встречу в кафе Мир. Начинаем в 17:30.')
 code=answer('Напиши функцию на Python с именем square, которая возвращает квадрат числа. Только код.')
 html=answer('Создай APK: простой калькулятор скидки по цене и проценту. Не более 30 строк HTML.')
-checks={'message':'16:30' in note and 'встреч' in note.lower() and len(note)<300,'edit':'17:30' in edit and 'мир' in edit.lower(),'html':'</html>' in html.lower() and '<input' in html.lower() and '<script' in html.lower()}
+checks={'message':'16:30' in note and 'встреч' in note.lower() and len(note)<300,'edit':'Ира' in edit and len(edit)<64 and '17:30' in edit and 'мир' in edit.lower(),'html':'</html>' in html.lower() and '<input' in html.lower() and '<script' in html.lower()}
 block=re.search(r'```(?:python|py)?\s*\n(.*?)```',code,re.S)
 try:
     tree=ast.parse(block.group(1) if block else code)

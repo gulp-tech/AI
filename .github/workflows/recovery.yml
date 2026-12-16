@@ -42,4 +42,4 @@ jobs:
       - name: Publish recovery
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "fix-$GITHUB_RUN_ID" NovaAI-Studio.apk Snake.apk --target "$GITHUB_SHA" --prerelease --title 'NovaAI 1.5.1 · Writing preview 64-bit' --notes 'NovaAI-Studio.apk includes MP4 trim and mute, Pexels search, image generation via OpenRouter, offline textures and the offline APK builder. Snake.apk is a sample export. Models downloaded separately.'
+        run: gh release create "fix-$GITHUB_RUN_ID" NovaAI-Studio.apk Snake.apk --target "$GITHUB_SHA" --prerelease --title 'NovaAI 1.5.1 · Writing revision 64-bit' --notes 'NovaAI-Studio.apk includes MP4 trim and mute, Pexels search, image generation via OpenRouter, offline textures and the offline APK builder. Snake.apk is a sample export. Models downloaded separately.'
