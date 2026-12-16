@@ -19,18 +19,18 @@ public final class BrowserFile extends ContentProvider {
     }
     File file(Uri uri){
         String path=uri.getLastPathSegment();
-        if(path==null||!path.matches("[a-f0-9-]{36}\\.html"))throw new IllegalArgumentException();
+        if(path==null||!path.matches("[a-f0-9-]{36}\\.(html|apk)"))throw new IllegalArgumentException();
         return new File(new File(getContext().getCacheDir(),"preview"),path);
     }
     public boolean onCreate(){return true;}
-    public String getType(Uri u){return "text/html";}
+    public String getType(Uri u){return file(u).getName().endsWith(".apk")?"application/vnd.android.package-archive":"text/html";}
     public ParcelFileDescriptor openFile(Uri u,String mode)throws FileNotFoundException{
         if(!mode.equals("r"))throw new FileNotFoundException();
         return ParcelFileDescriptor.open(file(u),ParcelFileDescriptor.MODE_READ_ONLY);
     }
     public Cursor query(Uri u,String[] projection,String where,String[] args,String sort){
         MatrixCursor c=new MatrixCursor(new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE});
-        c.addRow(new Object[]{"Nova.html",file(u).length()});return c;
+        c.addRow(new Object[]{file(u).getName().endsWith(".apk")?"NovaAI.apk":"Nova.html",file(u).length()});return c;
     }
     public int delete(Uri u,String s,String[] a){throw new UnsupportedOperationException();}
     public int update(Uri u,ContentValues v,String s,String[] a){throw new UnsupportedOperationException();}

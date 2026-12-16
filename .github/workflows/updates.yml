@@ -1,0 +1,34 @@
+name: Public Android channel
+on:
+  push:
+    paths: ['.github/workflows/updates.yml', 'AndroidManifest.xml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: android-public
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v4
+        id: engine
+        with:
+          path: lib
+          key: engine-${{ hashFiles('native.sh') }}
+      - if: steps.engine.outputs.cache-hit != 'true'
+        run: bash native.sh
+      - name: Build and test
+        run: |
+          pkg=stable
+          if grep -q 'versionCode="18"' AndroidManifest.xml; then pkg=channelpreview; fi
+          sed -i "s/tech.gulp.nova.forge/tech.gulp.nova.$pkg/g" AndroidManifest.xml
+          LITE=1 bash build.sh
+          unzip -t NovaAI.apk >/dev/null
+      - name: Sign stable builds and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOVA_SIGNING_KEY: ${{ secrets.NOVA_SIGNING_KEY }}
+        run: bash channel.sh
