@@ -1,0 +1,28 @@
+name: Anonymous APK download
+on:
+  push:
+    paths: ['.github/workflows/channel-check.yml']
+  workflow_run:
+    workflows: ['Public Android channel']
+    types: [completed]
+permissions: {}
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download without GitHub login and verify digest, package, version and signature
+        run: |
+          set -euo pipefail
+          curl --retry 3 -fsS https://api.github.com/repos/gulp-tech/AI/releases/latest > latest.json
+          tag=$(jq -r .tag_name latest.json)
+          [[ $tag =~ ^android-[1-9][0-9]{0,8}$ ]]
+          hash=$(jq -r '.assets[]|select(.name=="NovaAI.apk")|.digest' latest.json)
+          [[ $hash =~ ^sha256:[a-f0-9]{64}$ ]]
+          curl --retry 3 -fsSL https://github.com/gulp-tech/AI/releases/latest/download/NovaAI.apk -o NovaAI.apk
+          echo "${hash#sha256:}  NovaAI.apk" | sha256sum -c -
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          apksigner verify NovaAI.apk
+          aapt dump badging NovaAI.apk > package.txt
+          pkg=stable
+          if [[ $tag == android-18 ]]; then pkg=channelpreview; fi
+          grep -F "package: name='tech.gulp.nova.$pkg' versionCode='${tag#android-}'" package.txt
