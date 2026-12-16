@@ -3,6 +3,11 @@ public class RulesTest {
     public static void main(String[] args)throws Exception{
         TaskRouter router=new TaskRouter(new java.io.FileInputStream("runtime/tasks.tsv"));
         assert router.classify("смонтируй видео")==5;
+        assert !Prompt.system("Создай APK калькулятор",2,true).contains("restart");
+        assert Prompt.system("Создай игру",0,true).contains("restart");
+        assert Prompt.review("Задача","Ответ").contains("Задача");
+        assert Prompt.pair("вопрос","ответ",300).startsWith("<|im_start|>user");
+        assert Prompt.pair("вопрос","Ошибка: сеть",400).isEmpty();
         assert router.classify("привет")==0;
         assert router.classify("почини этот сайт")==1;
         assert router.classify("сделай игру про танки")==2;

@@ -375,7 +375,7 @@ public class Main extends Activity {
         String time=(first<0?"":"До ответа: "+Rules.duration(first)+"   ·   ")+"Всего: "+Rules.duration(total);
         TextView t=label((task>0&&task<TaskRouter.TITLES.length?TaskRouter.TITLES[task]+"  ·  ":"")+time,13,MUTED);pad(t,3,4);add(t);
     }
-    void message(boolean user,String text,boolean artifact){
+    void message(boolean user,String text,boolean artifact,String question){
         chat.setGravity(Gravity.TOP);
         LinearLayout bubble=box(false);
         if(user){
@@ -401,8 +401,20 @@ public class Main extends Activity {
             prose(bubble,text.substring(pos));
             if(index!=1||!text.startsWith("```"))bubble.addView(icon("copy","Копировать ответ",()->copy(text)));
         }
+        if(!question.isEmpty()&&!question.startsWith("Проверка ответа ·")){
+            TextView improve=action("Доработать ответ",()->{
+                if(needsImport()){chooseModel();return;}
+                EditText feedback=new EditText(this);feedback.setHint("Что исправить? Например: убери повторы, добавь пример");feedback.setMaxLines(4);
+                new Sheet.Builder(this).setTitle("Доработать на устройстве").setMessage("Сохраню старый ответ и напишу новую версию по исходному вопросу и черновику. Файлы повторно не читаются.").setView(feedback)
+                    .setNegativeButton("Отмена",null).setPositiveButton("Переписать",(d,w)->{
+                        String fix=feedback.getText().toString().trim();if(fix.isEmpty())fix="Исправь ошибки и пропуски, убери лишнее.";
+                        String req=Prompt.review(question,text)+"\n\nПравка пользователя: "+Prompt.shorten(fix,2000)+"\nДай полностью исправленную версию без разбора черновика.";
+                        enqueue(new Intent().putExtra("question",question).putExtra("request",req).putExtra("rewrite",true).putExtra("pro",pro),question+"\nПравка: "+fix,false);
+                    }).show();
+            });improve.setTextSize(13);bubble.addView(improve,-2,-2);
+        }
         if(text.length()>65||text.contains("```")){
-            TextView review=action("Проверить в облаке",()->cloud(text));review.setTextSize(13);review.setTextColor(LILAC);shape(review,PANEL,20);bubble.addView(review,-2,-2);
+            TextView review=action("Проверить в облаке",()->cloud(Prompt.review(question,text)));review.setTextSize(13);review.setTextColor(LILAC);shape(review,PANEL,20);bubble.addView(review,-2,-2);
         }
         add(bubble);reveal(bubble);
     }
@@ -719,7 +731,7 @@ public class Main extends Activity {
         input.setText("");follow=true;searchQuery=null;status.setText("");
         history.put(new JSONArray().put(true).put(q));
         history.put(new JSONArray().put(false).put(answer).put(open));persist();
-        message(true,q,false);message(false,answer,open);bottom();
+        message(true,q,false,"");message(false,answer,open,q);bottom();
         if(open)preview(answer);
     }
     boolean shortcut(String q){
@@ -819,7 +831,7 @@ public class Main extends Activity {
             }
         }else{
             for(int i=0;i<history.length();i++){
-                JSONArray m=history.optJSONArray(i);if(m.length()>6){pending(m.optString(6));continue;}timing(m.optLong(3,-1),m.optLong(4,-1),m.optInt(5,0));message(m.optBoolean(0),m.optString(1),m.optBoolean(2));
+                JSONArray m=history.optJSONArray(i);if(m.length()>6){pending(m.optString(6));continue;}timing(m.optLong(3,-1),m.optLong(4,-1),m.optInt(5,0));message(m.optBoolean(0),m.optString(1),m.optBoolean(2),i>0?history.optJSONArray(i-1).optString(1):"");
             }
             bottom();
         }

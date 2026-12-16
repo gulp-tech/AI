@@ -1,0 +1,30 @@
+name: Local answer samples
+on:
+  push:
+    paths: ['.github/workflows/answers.yml', 'answer_probe.py', 'Prompt.java']
+permissions:
+  contents: read
+jobs:
+  answers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        id: engine
+        with:
+          path: engine/bin/llama-simple
+          key: answers-linux-b5046
+      - if: steps.engine.outputs.cache-hit != 'true'
+        run: |
+          mkdir llama
+          curl -fsSL https://codeload.github.com/ggml-org/llama.cpp/tar.gz/74d4f5b041ad837153b0e90fc864b8290e01d8d5 | tar xz --strip-components=1 -C llama
+          sed -i '/\/\/ print the prompt token-by-token/,/\/\/ prepare a batch for the prompt/d' llama/examples/simple/simple.cpp
+          cmake -S llama -B engine -G Ninja -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF
+          cmake --build engine --target llama-simple -j 4
+      - run: |
+          python3 weights.py
+          python3 train.py
+          javac --release 8 -d tests IntentWeights.java Rules.java Prompt.java TaskRouter.java AnswerProbe.java
+          python3 answer_probe.py
