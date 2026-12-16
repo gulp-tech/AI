@@ -27,8 +27,25 @@ jobs:
           sed -i "s/tech.gulp.nova.forge/tech.gulp.nova.$pkg/g" AndroidManifest.xml
           LITE=1 bash build.sh
           unzip -t NovaAI.apk >/dev/null
+      - name: Verify repeatable APK signing with a temporary test identity
+        run: |
+          python3 -m venv "$RUNNER_TEMP/signing"
+          source "$RUNNER_TEMP/signing/bin/activate"
+          python3 -m pip install --only-binary=:all: cryptography==46.0.7
+          echo "$RUNNER_TEMP/signing/bin" >> "$GITHUB_PATH"
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          export NOVA_SIGNING_SEED=$(openssl rand -hex 32)
+          for run in 1 2; do
+            dir=$(mktemp -d)
+            python3 -I signing.py "$dir"
+            apksigner sign --key "$dir/key.der" --cert "$dir/cert.der" --out "$dir/test.apk" aligned.apk
+            apksigner verify --print-certs "$dir/test.apk" > "$RUNNER_TEMP/signer$run"
+            rm -rf "$dir"
+          done
+          cmp "$RUNNER_TEMP/signer1" "$RUNNER_TEMP/signer2"
       - name: Sign stable builds and publish
         env:
           GH_TOKEN: ${{ github.token }}
+          NOVA_SIGNING_SEED: ${{ secrets.NOVA_SIGNING_SEED }}
           NOVA_SIGNING_KEY: ${{ secrets.NOVA_SIGNING_KEY }}
         run: bash channel.sh

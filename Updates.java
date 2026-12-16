@@ -36,7 +36,7 @@ final class Updates {
         boolean enabled=h.store.getBoolean("updates",true);
         String version="";
         try{version=h.getPackageManager().getPackageInfo(h.getPackageName(),0).versionName;}catch(Exception ignored){}
-        new Sheet.Builder(h).setTitle("Обновления NovaAI").setMessage("Версия "+version+" · GitHub / gulp-tech/AI\n\nПроверяем выпуски при запуске раз в сутки. Чаты и файлы не отправляются. Скачивание и установка только с вашего согласия.")
+        new Sheet.Builder(h).setTitle("Обновления NovaAI").setMessage("Версия "+version+" · GitHub / gulp-tech/AI\n\nПри включённой автопроверке ищем обновления при запуске раз в сутки. Чаты и файлы не отправляются. Скачивание и установка только с вашего согласия.")
             .setPositiveButton("Проверить сейчас",(d,i)->check(h,true))
             .setNeutralButton(enabled?"Отключить автопроверку":"Включить автопроверку",(d,i)->{
                 h.store.edit().putBoolean("updates",!enabled).apply();if(!enabled)check(h,true);else h.notice("Автопроверка выключена");

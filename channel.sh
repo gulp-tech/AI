@@ -26,8 +26,15 @@ else
     printf %s "$NOVA_SIGNING_KEY" | base64 -d > "$key"
     unset NOVA_SIGNING_KEY
     apksigner sign --ks "$key" --ks-key-alias nova --ks-pass pass:android --out NovaAI.apk aligned.apk
+  elif [[ -n ${NOVA_SIGNING_SEED:-} ]]; then
+    umask 077
+    dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT
+    python3 -I signing.py "$dir"
+    unset NOVA_SIGNING_SEED
+    apksigner sign --key "$dir/key.der" --cert "$dir/cert.der" --out NovaAI.apk aligned.apk
+    rm -f "$dir/key.der"
   elif [[ ! -f ${NOVA_LOCAL_KEY:-} ]]; then
-    echo '::error::Stable signing key required. Refusing ephemeral release.' >&2; exit 1
+    echo '::error::Set the repository secret NOVA_SIGNING_SEED, then re-run this job. Refusing ephemeral release.' >&2; exit 1
   else
     apksigner sign --ks "$NOVA_LOCAL_KEY" --ks-key-alias nova --out NovaAI.apk aligned.apk
   fi
@@ -42,4 +49,4 @@ grep -F "package: name='tech.gulp.nova.$pkg' versionCode='$code'" badging.txt
 cert=$(fingerprint NovaAI.apk)
 [[ $cert =~ ^[a-f0-9]{64}$ ]]
 sha256sum NovaAI.apk > SHA256SUMS
-gh release create "android-$code" -R "$repo" NovaAI.apk SHA256SUMS --target "$GITHUB_SHA" --title "NovaAI $version" --notes "$notes Android 9+ ARM64 / x86_64. Certificate SHA-256: $cert"
+gh release create "android-$code" --latest -R "$repo" NovaAI.apk SHA256SUMS --target "$GITHUB_SHA" --title "NovaAI $version" --notes "$notes Android 9+ ARM64 / x86_64. Certificate SHA-256: $cert"
