@@ -5,7 +5,11 @@ code=$(sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' AndroidManifest.xml)
 version=$(sed -n 's/.*android:versionName="\([0-9.]*\)".*/\1/p' AndroidManifest.xml)
 [[ $code =~ ^[1-9][0-9]{0,8}$ && -n $version ]]
 repo=gulp-tech/AI
-last=$(gh api "repos/$repo/releases?per_page=100" --jq '[.[] | select(.draft==false and .prerelease==false)][0].tag_name // ""')
+if [[ $code == 18 ]]; then
+  last=$(gh api "repos/$repo/releases?per_page=100" --jq '[.[] | select(.draft==false and .prerelease==false)][0].tag_name // ""')
+else
+  last=$(gh api "repos/$repo/releases/latest" --jq .tag_name)
+fi
 if [[ -n $last ]]; then
   [[ $last =~ ^android-[1-9][0-9]{0,8}$ && $code -gt ${last#android-} ]]
 fi
@@ -23,7 +27,7 @@ else
     unset NOVA_SIGNING_KEY
     apksigner sign --ks "$key" --ks-key-alias nova --ks-pass pass:android --out NovaAI.apk aligned.apk
   elif [[ ! -f ${NOVA_LOCAL_KEY:-} ]]; then
-    echo 'Stable signing key required. Refusing ephemeral release.' >&2; exit 1
+    echo '::error::Stable signing key required. Refusing ephemeral release.' >&2; exit 1
   else
     apksigner sign --ks "$NOVA_LOCAL_KEY" --ks-key-alias nova --out NovaAI.apk aligned.apk
   fi
